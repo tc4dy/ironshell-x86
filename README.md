@@ -237,7 +237,7 @@ chmod +x autosetup.sh
 ./autosetup.sh
 ```
 
-The script handles cloning, dependency installation, building, and launching QEMU in a single command.
+The script handles cloning, dependency installation, building, and launching QEMU in a single bash command.
 
 ### Script Options
 
