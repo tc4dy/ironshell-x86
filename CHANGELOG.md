@@ -15,6 +15,10 @@ this release was mostly about fixing structural issues and hardening the sandbox
 - implemented a serial debug module in lib/serial.asm. it allows printf-style debugging via com1 using qemu's -serial stdio flag, which is helpful for tracing execution without attaching gdb.
 - added lba extended read support for disk operations inside lib/disk.asm.
 - rewrote the stage1.asm boot sector to use lba (ah=42h) instead of the legacy chs method. it now includes a 3-attempt retry loop and resets the disk controller on failure.
+- added cli and sti to the sandbox opcode scanner hard block list so payloads cannot disable interrupts anymore.
+- added a semantic log color slot table. log lines now store which theme slot they belong to instead of a raw vga attribute, filters keep matching the right category under every theme and existing lines get recolored when the theme changes.
+- added proper ds, es, ss and sp integrity reporting in sandbox post execution. sp mismatches are detected in stage2 and passed to the sandbox so the score drops once per real violation.
+- added qemu verification for the full shell, all 8 payloads, theme switching, filtering and log buffer stress.
 
 ### changed
 
@@ -25,6 +29,14 @@ this release was mostly about fixing structural issues and hardening the sandbox
 - theme.asm, filter.asm, and sandbox.asm now expose their functions through stable jmp near api tables. cross-segment calls use call far and retf, which is cleaner than hardcoding specific offsets.
 - updated the makefile to validate binary sizes. for instance, stage1.bin must be exactly 512 bytes, or the build will abort. it also prints the sector counts for every generated module.
 - cleaned up autosetup.sh to locate the root makefile directly, removing the recursive find scans.
+- moved core/ivt.asm include in sandbox.asm to the end so sandbox_api sits at 0x9000 again, and changed all module jump table entries to strict near 3 byte jumps so stage2 pointers match exactly.
+- shifted the disk layout to stop loader and stage2 from sharing sectors. loader sits at lba 1-4, stage2 at lba 5-68, sandbox at 69-84, theme at 85-86 and filter at 87-88.
+- reduced sandbox log_max from 64 to 20 and capped sandbox.bin at 4096 bytes so the sandbox ends before the shellcode region at 0xa000.
+- wrapped theme, filter and sandbox api access so each module runs with ds=0 without touching the caller segment, and moved far pointer calls to cs relative addresses.
+- changed payload name length to 48 and trimmed the payload description strings so target and list lines fit in the log panel.
+- rewrote the logging flow around a single open line state. log_colored, log_partial and emit_newline now all agree on which line is being written and new lines are only created when needed.
+- updated the makefile to print real module sizes and fail sandbox builds over 4096 bytes.
+- updated readme version history, file tree paths and changelog link, and bumped all version strings and the scheme asset to v2.1.8.
 
 ### removed
 
@@ -38,6 +50,26 @@ this release was mostly about fixing structural issues and hardening the sandbox
 - fixed stack corruption in payload_memwalk caused by an unbalanced bx increment.
 - fixed the command history bug in ui/input.asm. the di pointer was miscalculated after a scasb operation, corrupting strings when scrolling up or down.
 - fixed stage1.asm drive number handling by saving dl to a dedicated memory location before any bios call could clobber it.
+- fixed stage2 not assembling because max_payloads, payload_name_len and payload_arg_len were missing from config/policies.asm.
+- fixed loader.asm and stage2.asm starting in the middle of included helper code instead of their real entry points. stage2 now has an entry jump at offset 0 and lib/disk.asm is included at the end of loader.asm.
+- fixed sandbox, theme and filter api pointers pointing at the wrong jump table entries because nasm emitted 2 byte short jumps for jmp near entries.
+- fixed theme and filter calls reading their own data with the wrong ds segment, which made themes and filters do nothing before.
+- fixed sysinfo_check_a20 running with the stage2 ds value, testing the wrong address and returning the a20 state reversed. also fixed conv_mem_kb, e820_count and e820_buf being accessed at ds=0x1000 absolute offsets and corrupting stage2 code around offset 0x0500.
+- fixed init_payloads clearing and filling payload_names with es=0 so the payload list stayed empty and low memory got overwritten.
+- fixed log_putc losing the character in al after mul, log_new_line adding log_buf twice to di, log_partial writing to the next line, log_decimal never pointing di at dec_buf, uint_to_str not writing the terminating null, and format_payload_line putting a null byte between the index and the name.
+- fixed themes and filters commands being caught by the theme and filter prefix checks first.
+- fixed errors command clearing last_error at the start of every command before reading it.
+- fixed dump and ivtdump using the ]: separator between offset and segment instead of just a colon.
+- fixed history recall not redrawing the command line, pgup and pgdn scrolling in the wrong direction without redrawing the log panel, log scrolling edge cases and the status bar overflowing 80 columns.
+- fixed title text overlapping the build label, the payload list drawing names with color 0 and overflowing into the log panel, the payload list losing rows after the first entry, and the bottom frame border being one column short.
+- fixed payload_msgbox and payload_nxprobe calling 0xa000 with a near call so they jumped to cs:0xa000 instead of 0:0xa000. they now use a far call and a retf stub.
+- fixed payload_memmap showing the upper half of the base address instead of the length field.
+- fixed payload_portprobe stepping ports by 8 instead of 1.
+- fixed payload_nxprobe skipping execution whenever the cpuid nx bit was present, even though real mode does not enforce nx.
+- fixed payload_stacksmash leaving canaries on the stack when it hits the corrupt path.
+- fixed sandbox audit only mode skipping bounds and opcode checks, sandbox score dropping on every post run from the cumulative violation count, and exec_count never being incremented.
+- fixed sandbox_reset and sandbox policy and score api functions using the caller ds segment.
+- fixed sandbox log buffer overlapping the shellcode area by shrinking it under 4096 bytes.
 
 ### notes
 

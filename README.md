@@ -353,6 +353,25 @@ ironshell-x86/
 - Fixed `stage1.asm` drive number handling by storing `DL` in a dedicated memory location (`BOOT_DRIVE_ADDR`) before any BIOS call could clobber it.
 - Hardened the `Makefile` with strict byte-size validation for every module (e.g., `stage1.bin` must be exactly 512 bytes), aborting compilation if limits are exceeded.
 
+### Build & Boot Fixes
+
+- **Build Restored:** Restored the missing `MAX_PAYLOADS`, `PAYLOAD_NAME_LEN` and `PAYLOAD_ARG_LEN` constants in `config/policies.asm`; stage2 now assembles cleanly.
+- **Entry Points Corrected:** Moved the stage2 entry jump to offset 0 and moved `lib/disk.asm` to the end of `loader.asm`, so the loader and stage2 execute their real entry points.
+- **Disk Layout Fixed:** Loader now owns sectors 1–4, stage2 starts at LBA 5, sandbox at 69, theme at 85 and filter at 87; loader can no longer overlap stage2 on disk.
+- **API Tables Stabilized:** Moved `core/ivt.asm` to the end of the sandbox build and forced 3-byte near jumps in all module API tables so `sandbox_entry`, `theme_copy_colors` and `filter_match` resolve to the correct offsets.
+- **Sandbox Window Enforced:** Reduced sandbox `LOG_MAX` to 20 and limited `sandbox.bin` to 4096 bytes so the sandbox stays below `0xA000` and never overlaps the shellcode target.
+
+### Runtime & UI Fixes
+
+- **Theme & Filter Fixed:** Theme and filter calls now switch to `DS=0` around module calls, and log lines store semantic color slots so filtering works across every theme.
+- **Log Engine Repaired:** Fixed line creation, partial logging, color storage, decimal/hex conversion, scrolling and buffer wrapping; logs now render, filter and recolor correctly with `clear` and history recall.
+- **Commands Fixed:** `themes` and `filters` no longer get swallowed by prefix matching, `errors` keeps the last real error, history recall redraws the prompt, PgUp/PgDn scroll correctly, and `dump`/`ivtdump` use the right separators.
+- **Payloads Fixed:** MSGBOX and NXPROBE use far calls with `retf` stubs, MEMMAP prints the real length field, PORTPROBE steps ports by one, NXPROBE always runs the real-mode execution probe, and STACKSMASH restores SP on its corrupt path.
+- **Hardware Info Fixed:** A20 detection uses the correct segment and polarity, RAM and E820 buffers live inside stage2 data instead of absolute low-memory offsets, and E820 output shows correct base/length/type values.
+- **Sandbox Logic Fixed:** Audit-only mode still scans bounds and opcodes, score penalties apply only to new violations, `exec_count` increments, DS/ES/SS/SP checks report real changes, and sandbox policy/score/reset APIs are DS-safe.
+- **UI Polish:** Fixed title/build overlap, payload list colors and bounds, frame border width, status bar overflow, history redraw and log panel scrolling.
+- **Verified in QEMU:** All 8 payloads, theme switching, filter modes, sandbox counters, history and a 22× log buffer stress run passed automated checks.
+
 **v1.0** — Initial release
 
 - 2-stage bootloader, 7 payloads, basic sandbox with 4 policies.
