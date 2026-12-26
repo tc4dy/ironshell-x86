@@ -23,19 +23,21 @@ sysinfo_check_cpuid:
     ret
 
 sysinfo_check_a20:
+    push    ax
+    push    ds
     push    es
     push    di
     push    si
-    push    ax
 
+    xor     ax, ax
+    mov     ds, ax
     mov     ax, 0xFFFF
     mov     es, ax
     mov     di, 0x0510
     mov     si, 0x0500
 
     mov     al, [si]
-    push    ax
-    mov     al, [es:di]
+    mov     ah, [es:di]
     push    ax
 
     mov     byte [si], 0x00
@@ -44,14 +46,14 @@ sysinfo_check_a20:
     cmp     byte [si], 0xFF
 
     pop     ax
-    mov     [es:di], al
-    pop     ax
     mov     [si], al
+    mov     [es:di], ah
 
-    pop     ax
     pop     si
     pop     di
     pop     es
+    pop     ds
+    pop     ax
 
     je      .wrap
     clc
@@ -64,12 +66,12 @@ sysinfo_e820:
     pusha
     push    es
 
-    xor     ax, ax
+    mov     ax, ds
     mov     es, ax
 
     xor     ebx, ebx
-    mov     word [E820_COUNT_ADDR], 0
-    mov     di, E820_BUF_ADDR
+    mov     word [e820_count], 0
+    mov     di, e820_buf
 
 .next_entry:
     mov     eax, 0x0000E820
@@ -83,11 +85,11 @@ sysinfo_e820:
     test    cx, cx
     jz      .done
 
-    mov     ax, [E820_COUNT_ADDR]
+    mov     ax, [e820_count]
     cmp     ax, E820_BUF_MAX
     jge     .done
 
-    inc     word [E820_COUNT_ADDR]
+    inc     word [e820_count]
     add     di, E820_ENTRY_SIZE
 
     test    ebx, ebx
@@ -110,12 +112,12 @@ sysinfo_conv_mem:
     push    bx
     int     0x12
     jc      .fail
-    mov     [CONV_MEM_KB_ADDR], ax
+    mov     [conv_mem_kb], ax
     pop     bx
     clc
     ret
 .fail:
-    mov     word [CONV_MEM_KB_ADDR], 0
+    mov     word [conv_mem_kb], 0
     pop     bx
     stc
     ret

@@ -1,5 +1,3 @@
-# for auto setup make, qemu setup, git clone etc only run
-
 set -Eeuo pipefail
 IFS=$'\n\t'
 

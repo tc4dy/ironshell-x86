@@ -15,10 +15,10 @@ FILTER   := filter.bin
 
 STAGE1_SECTOR   := 0
 LOADER_SECTOR   := 1
-STAGE2_SECTOR   := 3
-SANDBOX_SECTOR  := 67
-THEME_SECTOR    := 87
-FILTER_SECTOR   := 89
+STAGE2_SECTOR   := 5
+SANDBOX_SECTOR  := 69
+THEME_SECTOR    := 85
+FILTER_SECTOR   := 87
 
 NASMFLAGS := -f bin
 
@@ -56,8 +56,8 @@ $(STAGE1): boot/stage1.asm config/memory.asm config/errors.asm
 	if [ $$SIZE -ne 512 ]; then \
 		printf '  [ERR]   %s must be exactly 512 bytes (got %d)\n' "$@" $$SIZE; \
 		rm -f $@; exit 1; \
-	fi
-	@printf '  [OK]    %s (%d bytes)\n' "$@" 512
+	fi; \
+	printf '  [OK]    %s (%d bytes)\n' "$@" $$SIZE
 
 $(LOADER): boot/loader.asm config/memory.asm lib/disk.asm
 	@printf '  [ASM]   %s\n' "$<"
@@ -66,8 +66,8 @@ $(LOADER): boot/loader.asm config/memory.asm lib/disk.asm
 	if [ $$SIZE -gt 2048 ]; then \
 		printf '  [ERR]   %s exceeds 2048 bytes (got %d)\n' "$@" $$SIZE; \
 		rm -f $@; exit 1; \
-	fi
-	@printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
+	fi; \
+	printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
 
 $(STAGE2): core/stage2.asm config/memory.asm config/errors.asm config/policies.asm lib/string.asm lib/math.asm ui/screen.asm ui/log.asm ui/input.asm ui/menu.asm core/sysinfo.asm core/payloads.asm
 	@printf '  [ASM]   %s\n' "$<"
@@ -76,18 +76,18 @@ $(STAGE2): core/stage2.asm config/memory.asm config/errors.asm config/policies.a
 	if [ $$SIZE -gt 32768 ]; then \
 		printf '  [ERR]   %s exceeds 32768 bytes (got %d)\n' "$@" $$SIZE; \
 		rm -f $@; exit 1; \
-	fi
-	@printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
+	fi; \
+	printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
 
 $(SANDBOX): core/sandbox.asm config/memory.asm config/errors.asm config/policies.asm core/ivt.asm
 	@printf '  [ASM]   %s\n' "$<"
 	@$(NASM) $(NASMFLAGS) -o $@ $<
 	@SIZE=$$(wc -c < $@); \
-	if [ $$SIZE -gt 8192 ]; then \
-		printf '  [ERR]   %s exceeds 8192 bytes (got %d)\n' "$@" $$SIZE; \
+	if [ $$SIZE -gt 4096 ]; then \
+		printf '  [ERR]   %s exceeds 4096 bytes (got %d)\n' "$@" $$SIZE; \
 		rm -f $@; exit 1; \
-	fi
-	@printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
+	fi; \
+	printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
 
 $(THEME): lib/theme.asm config/memory.asm
 	@printf '  [ASM]   %s\n' "$<"
@@ -96,8 +96,8 @@ $(THEME): lib/theme.asm config/memory.asm
 	if [ $$SIZE -gt 1024 ]; then \
 		printf '  [ERR]   %s exceeds 1024 bytes (got %d)\n' "$@" $$SIZE; \
 		rm -f $@; exit 1; \
-	fi
-	@printf '  [OK]    %s (%d bytes, %d sector)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
+	fi; \
+	printf '  [OK]    %s (%d bytes, %d sector)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
 
 $(FILTER): lib/filter.asm config/memory.asm
 	@printf '  [ASM]   %s\n' "$<"
@@ -106,8 +106,8 @@ $(FILTER): lib/filter.asm config/memory.asm
 	if [ $$SIZE -gt 1024 ]; then \
 		printf '  [ERR]   %s exceeds 1024 bytes (got %d)\n' "$@" $$SIZE; \
 		rm -f $@; exit 1; \
-	fi
-	@printf '  [OK]    %s (%d bytes, %d sector)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
+	fi; \
+	printf '  [OK]    %s (%d bytes, %d sector)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
 
 run: $(IMAGE)
 	@printf '  [RUN]   Booting in QEMU (curses mode)...\n'

@@ -15,16 +15,16 @@ LOADER_MAX_BYTES        equ 2048
 STAGE2_ORG              equ 0x10000
 STAGE2_SEG              equ 0x1000
 STAGE2_OFF              equ 0x0000
-STAGE2_LBA              equ 3
+STAGE2_LBA              equ 5
 STAGE2_SECTORS          equ 64
 STAGE2_MAX_BYTES        equ 32768
 
 SANDBOX_ORG             equ 0x9000
 SANDBOX_SEG             equ 0x0000
 SANDBOX_OFF             equ 0x9000
-SANDBOX_LBA             equ 67
+SANDBOX_LBA             equ 69
 SANDBOX_SECTORS         equ 16
-SANDBOX_MAX_BYTES       equ 8192
+SANDBOX_MAX_BYTES       equ 4096
 
 SHELLCODE_BASE          equ 0xA000
 SHELLCODE_LIMIT         equ 0xAFFF
@@ -32,14 +32,14 @@ SHELLCODE_LIMIT         equ 0xAFFF
 THEME_ORG               equ 0xB000
 THEME_SEG               equ 0x0000
 THEME_OFF               equ 0xB000
-THEME_LBA               equ 87
+THEME_LBA               equ 85
 THEME_SECTORS           equ 2
 THEME_MAX_BYTES         equ 1024
 
 FILTER_ORG              equ 0xC000
 FILTER_SEG              equ 0x0000
 FILTER_OFF              equ 0xC000
-FILTER_LBA              equ 89
+FILTER_LBA              equ 87
 FILTER_SECTORS          equ 2
 FILTER_MAX_BYTES        equ 1024
 
@@ -78,6 +78,17 @@ COL_DIM                 equ 0x08
 COL_SELECTED            equ 0x2F
 COL_TITLE               equ 0x4F
 COL_STATUS              equ 0x30
+
+LOG_SLOT_NORMAL         equ 0
+LOG_SLOT_BRIGHT         equ 1
+LOG_SLOT_SUCCESS        equ 2
+LOG_SLOT_ERROR          equ 3
+LOG_SLOT_WARN           equ 4
+LOG_SLOT_ACCENT         equ 5
+LOG_SLOT_DIM            equ 6
+LOG_SLOT_SELECTED       equ 7
+LOG_SLOT_TITLE          equ 8
+LOG_SLOT_STATUS         equ 9
 
 TITLE_ROW               equ 0
 DIVIDER_ROW             equ 2

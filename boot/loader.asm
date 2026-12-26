@@ -1,5 +1,4 @@
 %include "config/memory.asm"
-%include "lib/disk.asm"
 
 BITS 16
 ORG LOADER_ORG
@@ -21,6 +20,7 @@ loader_start:
     mov     ss, ax
     mov     sp, 0x7BFC
     sti
+    cld
 
     mov     [BOOT_DRIVE_ADDR], dl
 
@@ -249,3 +249,5 @@ msg_load_filter   db "[*] Loading log filter module...", 0
 msg_launch        db "[+] All modules verified. Transferring control...", 0
 msg_disk_err      db "[!] FATAL: Disk read failure. Sector unreadable.", 0
 msg_halt          db "    System halted. Press RESET to restart.", 0
+
+%include "lib/disk.asm"

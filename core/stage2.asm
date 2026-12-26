@@ -1,4 +1,10 @@
 %include "config/memory.asm"
+
+BITS 16
+ORG STAGE2_OFF
+
+jmp     stage2_main
+
 %include "config/errors.asm"
 %include "config/policies.asm"
 %include "lib/string.asm"
@@ -10,9 +16,6 @@
 %include "core/sysinfo.asm"
 %include "core/payloads.asm"
 
-BITS 16
-ORG STAGE2_OFF
-
 stage2_main:
     xor     ax, ax
     mov     ss, ax
@@ -21,6 +24,7 @@ stage2_main:
     mov     ax, STAGE2_SEG
     mov     ds, ax
     mov     es, ax
+    cld
 
     mov     [engine_drive], dl
     mov     word [last_error], ERR_NONE
@@ -53,7 +57,7 @@ theme_init_defaults:
 run_env_checks:
     call    log_separator
     mov     si, str_env_start
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
 
     call    sysinfo_check_cpuid
@@ -79,14 +83,14 @@ check_nx:
     test    edx, (1 << 20)
     jz      .off
     mov     si, str_nx_on
-    mov     bl, [th_warn]
+    mov     bl, LOG_SLOT_WARN
     call    log_colored
     mov     byte [nx_active], 1
     popa
     ret
 .off:
     mov     si, str_nx_off
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
     mov     byte [nx_active], 0
     popa
@@ -108,14 +112,14 @@ check_smep:
     test    ebx, (1 << 7)
     jz      .off
     mov     si, str_smep_on
-    mov     bl, [th_warn]
+    mov     bl, LOG_SLOT_WARN
     call    log_colored
     mov     byte [smep_active], 1
     popa
     ret
 .off:
     mov     si, str_smep_off
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
     mov     byte [smep_active], 0
     popa
@@ -135,13 +139,13 @@ check_cpuid_vendor:
     mov     byte [cpu_vendor + 12], 0
 
     mov     si, str_cpuid_hdr
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
 
     mov     si, str_vendor_pfx
     call    log_partial
     mov     si, cpu_vendor
-    mov     bl, [th_bright]
+    mov     bl, LOG_SLOT_BRIGHT
     call    log_colored
     popa
     ret
@@ -152,16 +156,16 @@ check_ram:
     jc      .fail
     mov     si, str_ram_pfx
     call    log_partial
-    mov     ax, [CONV_MEM_KB_ADDR]
+    mov     ax, [conv_mem_kb]
     call    log_decimal
     mov     si, str_kb
-    mov     bl, [th_dim]
+    mov     bl, LOG_SLOT_DIM
     call    log_colored
     popa
     ret
 .fail:
     mov     si, str_ram_fail
-    mov     bl, [th_error]
+    mov     bl, LOG_SLOT_ERROR
     call    log_colored
     popa
     ret
@@ -169,15 +173,15 @@ check_ram:
 check_a20:
     pusha
     call    sysinfo_check_a20
-    jc      .on
-    mov     si, str_a20_off
-    mov     bl, [th_error]
+    jc      .off
+    mov     si, str_a20_on
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
     popa
     ret
-.on:
-    mov     si, str_a20_on
-    mov     bl, [th_success]
+.off:
+    mov     si, str_a20_off
+    mov     bl, LOG_SLOT_ERROR
     call    log_colored
     popa
     ret
@@ -194,8 +198,6 @@ dispatch_cmd:
     mov     si, input_buf
     cmp     byte [si], 0
     je      .done
-
-    mov     word [last_error], ERR_NONE
 
     mov     di, cmd_run
     call    strcmp_ci
@@ -295,7 +297,7 @@ cmd_run_payload:
 
     call    log_separator
     mov     si, str_exec_dispatch
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
 
     push    ax
@@ -308,11 +310,11 @@ cmd_run_payload:
     mul     bx
     mov     si, payload_names
     add     si, ax
-    mov     bl, [th_bright]
+    mov     bl, LOG_SLOT_BRIGHT
     call    log_colored
 
     mov     si, str_sandbox_active
-    mov     bl, [th_dim]
+    mov     bl, LOG_SLOT_DIM
     call    log_colored
 
     pop     ax
@@ -331,7 +333,7 @@ cmd_run_payload:
     jne     .show_args
     mov     si, str_no_args
 .show_args:
-    mov     bl, [th_dim]
+    mov     bl, LOG_SLOT_DIM
     call    log_colored
 
     pop     ax
@@ -346,15 +348,21 @@ cmd_run_payload:
 
     pop     ax
     pop     cx
+    mov     [payload_sp], sp
     call    payload_dispatch
-    jc      .exec_err
-
-    push    ax
-    xor     ax, ax
-    push    ax
+    mov     cl, 0
+    jnc     .status_saved
+    mov     cl, 1
+.status_saved:
+    cmp     sp, [cs:payload_sp]
+    sete    al
+    xor     al, 1
     call    sandbox_post
-    pop     ax
-    pop     ax
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    test    cl, cl
+    jnz     .exec_err
 
     call    log_separator
     popa
@@ -371,12 +379,6 @@ cmd_run_payload:
     ret
 
 .exec_err:
-    push    ax
-    xor     ax, ax
-    push    ax
-    call    sandbox_post
-    pop     ax
-    pop     ax
     mov     si, str_exec_fail
     call    log_error_msg
     call    log_separator
@@ -402,7 +404,54 @@ sandbox_pre:
     ret
 
 sandbox_post:
-    call    far [sandbox_post_ptr]
+    call    far [cs:sandbox_post_ptr]
+    ret
+
+theme_set_selected:
+    push    ds
+    push    es
+    push    ax
+    xor     ax, ax
+    mov     ds, ax
+    mov     es, ax
+    pop     ax
+    call    far [cs:theme_set_ptr]
+    pop     es
+    pop     ds
+    ret
+
+copy_theme_colors:
+    push    ds
+    push    es
+    push    ax
+    mov     ax, ds
+    mov     es, ax
+    xor     ax, ax
+    mov     ds, ax
+    pop     ax
+    call    far [cs:theme_copy_ptr]
+    pop     es
+    pop     ds
+    ret
+
+filter_set_selected:
+    push    ds
+    push    ax
+    xor     ax, ax
+    mov     ds, ax
+    pop     ax
+    call    far [cs:filter_set_ptr]
+    pop     ds
+    ret
+
+filter_match_selected:
+    push    ds
+    push    ax
+    xor     ax, ax
+    mov     ds, ax
+    pop     ax
+    call    far [cs:filter_match_ptr]
+    pop     ds
     ret
 
 cmd_set_theme:
@@ -418,17 +467,17 @@ cmd_set_theme:
     ja      .bad
 
     push    ax
-    call    far [theme_set_ptr]
+    call    theme_set_selected
     pop     ax
     jc      .bad
 
     mov     di, th_normal
-    call    far [theme_copy_ptr]
+    call    copy_theme_colors
 
     call    ui_full_redraw
 
     mov     si, str_theme_ok
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
     popa
     ret
@@ -449,13 +498,13 @@ cmd_set_filter:
     cmp     ax, 5
     ja      .bad
 
-    call    far [filter_set_ptr]
+    call    filter_set_selected
     jc      .bad
 
     call    ui_redraw_log_panel
 
     mov     si, str_filter_ok
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
     popa
     ret
@@ -470,10 +519,10 @@ cmd_list_themes:
     pusha
     call    log_separator
     mov     si, str_themes_hdr
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
     mov     si, str_theme_1
-    mov     bl, [th_normal]
+    mov     bl, LOG_SLOT_NORMAL
     call    log_colored
     mov     si, str_theme_2
     call    log_colored
@@ -491,10 +540,10 @@ cmd_list_filters:
     pusha
     call    log_separator
     mov     si, str_filters_hdr
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
     mov     si, str_filter_0
-    mov     bl, [th_normal]
+    mov     bl, LOG_SLOT_NORMAL
     call    log_colored
     mov     si, str_filter_1
     call    log_colored
@@ -514,7 +563,7 @@ cmd_show_errors:
     pusha
     call    log_separator
     mov     si, str_err_hdr
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
     mov     si, str_err_pfx
     call    log_partial
@@ -524,7 +573,7 @@ cmd_show_errors:
     call    log_partial
     mov     ax, [last_error]
     call    error_to_str
-    mov     bl, [th_normal]
+    mov     bl, LOG_SLOT_NORMAL
     call    log_colored
     call    log_separator
     popa
@@ -582,7 +631,7 @@ cmd_list_payloads:
     pusha
     call    log_separator
     mov     si, str_list_hdr
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
 
     xor     cx, cx
@@ -596,20 +645,20 @@ cmd_list_payloads:
 
     cmp     cx, [selected_idx]
     jne     .not_sel
-    mov     bl, [th_selected]
+    mov     bl, LOG_SLOT_SELECTED
     jmp     .do_log
 .not_sel:
-    mov     bl, [th_normal]
+    mov     bl, LOG_SLOT_NORMAL
     push    bx
     mov     bx, cx
     cmp     byte [payload_flags + bx], 0x02
     pop     bx
     jne     .do_log
-    mov     bl, [th_warn]
+    mov     bl, LOG_SLOT_WARN
 .do_log:
     push    bx
     mov     al, bl
-    call    far [filter_match_ptr]
+    call    filter_match_selected
     pop     bx
     jc      .skip_line
     mov     si, fmt_line_buf
@@ -627,96 +676,65 @@ cmd_list_payloads:
 format_payload_line:
     pusha
     mov     di, fmt_line_buf
-    mov     cx, LOG_LINE_LEN - 1
-
     cmp     ax, [selected_idx]
     jne     .unsel
     mov     byte [di], '*'
-    inc     di
-    dec     cx
-    jmp     .idx
+    jmp     .mark
 .unsel:
     mov     byte [di], ' '
-    inc     di
-    dec     cx
-
-.idx:
-    mov     byte [di], '['
-    inc     di
-    dec     cx
-
+.mark:
+    mov     byte [di + 1], '['
+    add     di, 2
     push    ax
     call    uint_to_str
-    push    si
-    mov     si, di
-    mov     si, dec_buf
-.idx_copy:
-    lodsb
-    test    al, al
-    jz      .idx_done
-    cmp     cx, 0
-    je      .idx_done
-    stosb
-    dec     cx
-    jmp     .idx_copy
-.idx_done:
-    pop     si
+    dec     di
     pop     ax
-
     mov     byte [di], ']'
     inc     di
-    dec     cx
     mov     byte [di], ' '
     inc     di
-    dec     cx
-
+    mov     cx, fmt_line_buf + LOG_LINE_LEN - 1
+    sub     cx, di
+    jle     .term
     push    ax
     mov     bx, PAYLOAD_NAME_LEN
     mul     bx
     mov     si, payload_names
     add     si, ax
+    pop     ax
 .name_copy:
+    test    cx, cx
+    jz      .name_done
     lodsb
     test    al, al
     jz      .name_done
-    cmp     cx, 0
-    je      .name_done
-    stosb
+    mov     [di], al
+    inc     di
     dec     cx
     jmp     .name_copy
 .name_done:
-    pop     ax
-
     push    bx
     mov     bx, ax
-    cmp     byte [payload_flags + bx], 0x02
+    cmp     byte [payload_flags + bx], EXEC_FLAG_DANGEROUS
     pop     bx
-    jne     .no_danger
-
+    jne     .pad
     cmp     cx, 5
-    jl      .no_danger
-
+    jb      .pad
     mov     byte [di], ' '
-    inc     di
-    mov     byte [di], '['
-    inc     di
-    mov     byte [di], '!'
-    inc     di
-    mov     byte [di], '!'
-    inc     di
-    mov     byte [di], ']'
-    inc     di
+    mov     byte [di + 1], '['
+    mov     byte [di + 2], '!'
+    mov     byte [di + 3], '!'
+    mov     byte [di + 4], ']'
+    add     di, 5
     sub     cx, 5
-
-.no_danger:
+.pad:
     test    cx, cx
     jz      .term
-.pad:
+.pad_loop:
     mov     byte [di], ' '
     inc     di
     dec     cx
-    jnz     .pad
-
+    jnz     .pad_loop
 .term:
     mov     byte [di], 0
     popa
@@ -726,10 +744,10 @@ cmd_show_info:
     pusha
     call    log_separator
     mov     si, str_info_hdr
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
     mov     si, str_info_1
-    mov     bl, [th_normal]
+    mov     bl, LOG_SLOT_NORMAL
     call    log_colored
     mov     si, str_info_2
     call    log_colored
@@ -749,10 +767,10 @@ cmd_show_help:
     pusha
     call    log_separator
     mov     si, str_help_hdr
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
     mov     si, str_help_run
-    mov     bl, [th_normal]
+    mov     bl, LOG_SLOT_NORMAL
     call    log_colored
     mov     si, str_help_list
     call    log_colored
@@ -806,14 +824,15 @@ cmd_select:
     lodsb
     test    al, al
     jz      .arg_done
-    stosb
+    mov     [di], al
+    inc     di
     loop    .copy_arg
 .arg_done:
     mov     byte [di], 0
 
     call    ui_redraw_payload_list
     mov     si, str_sel_ok
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
     popa
     ret
@@ -851,7 +870,7 @@ cmd_hexdump:
     call    log_new_line
     mov     ax, bx
     call    emit_hex_word
-    mov     si, str_colon_sp
+    mov     si, str_colon
     call    log_partial
 
     mov     cx, 8
@@ -946,6 +965,7 @@ emit_hex_byte_inline:
 
 log_decimal:
     pusha
+    mov     di, dec_buf
     call    uint_to_str
     mov     si, dec_buf
     call    log_partial
@@ -964,62 +984,45 @@ nibble_out:
 
 log_colored:
     pusha
-    push    bx
-    call    log_add_string
-    dec     word [log_line_count]
-    mov     ax, [log_line_count]
-    pop     bx
-    push    di
-    mov     di, ax
+    cmp     byte [log_open], 0
+    jne     .append
+    call    log_new_line
+.append:
+    call    log_puts
+    mov     di, [log_line_count]
+    dec     di
     mov     [log_colors + di], bl
-    pop     di
-    inc     word [log_line_count]
+    mov     byte [log_open], 0
     call    ui_redraw_log_panel
     popa
     ret
 
 log_error_msg:
-    mov     bl, [th_error]
+    mov     bl, LOG_SLOT_ERROR
     call    log_colored
     ret
 
 log_partial:
     pusha
-    mov     ax, [log_line_count]
-    mov     bx, LOG_LINE_LEN
-    mul     bx
-    mov     di, log_buf
-    add     di, ax
-    mov     cx, [log_partial_col]
-    add     di, cx
-
-.copy:
-    lodsb
-    test    al, al
-    jz      .done
-    cmp     word [log_partial_col], LOG_LINE_LEN - 1
-    jge     .done
-    stosb
-    inc     word [log_partial_col]
-    jmp     .copy
-.done:
+    cmp     byte [log_open], 0
+    jne     .append
+    call    log_new_line
+.append:
+    call    log_puts
     popa
     ret
 
 emit_newline:
     pusha
     mov     word [log_partial_col], 0
-    mov     ax, [log_line_count]
-    mov     bl, [th_normal]
-    push    di
-    mov     di, ax
+    cmp     byte [log_open], 0
+    je      .redraw
+    mov     di, [log_line_count]
+    dec     di
+    mov     bl, LOG_SLOT_NORMAL
     mov     [log_colors + di], bl
-    pop     di
-    inc     word [log_line_count]
-    cmp     word [log_line_count], LOG_MAX_LINES
-    jl      .ok
-    call    log_scroll_shift
-.ok:
+    mov     byte [log_open], 0
+.redraw:
     call    ui_redraw_log_panel
     popa
     ret
@@ -1027,7 +1030,7 @@ emit_newline:
 log_separator:
     pusha
     mov     si, str_sep
-    mov     bl, [th_dim]
+    mov     bl, LOG_SLOT_DIM
     call    log_colored
     popa
     ret
@@ -1035,6 +1038,7 @@ log_separator:
 ui_redraw_log_panel:
     pusha
     push    es
+    cld
     mov     ax, VGA_SEG
     mov     es, ax
 
@@ -1064,7 +1068,12 @@ ui_redraw_log_panel:
     xor     ax, ax
 .set_start:
     mov     bx, [log_scroll_offset]
-    add     ax, bx
+    cmp     bx, ax
+    jbe     .offset_ok
+    mov     bx, ax
+    mov     [log_scroll_offset], bx
+.offset_ok:
+    sub     ax, bx
 
     mov     cx, ax
     mov     bx, PANEL_START_ROW + 1
@@ -1079,7 +1088,7 @@ ui_redraw_log_panel:
     push    bx
     mov     bx, cx
     mov     al, [log_colors + bx]
-    call    far [filter_match_ptr]
+    call    filter_match_selected
     pop     bx
     pop     ax
     jc      .skip
@@ -1098,10 +1107,11 @@ ui_redraw_log_panel:
     mov     si, log_buf
     add     si, ax
 
-    push    bx
     mov     bx, cx
-    mov     ah, [log_colors + bx]
-    pop     bx
+    mov     al, [log_colors + bx]
+    mov     bl, al
+    xor     bh, bh
+    mov     ah, [th_normal + bx]
     call    ui_vga_puts
     pop     cx
     pop     bx
@@ -1129,8 +1139,9 @@ ui_full_redraw:
 
 init_payloads:
     push    es
-    xor     ax, ax
-    mov     es, ax
+    push    ds
+    pop     es
+    cld
     pusha
     mov     di, payload_names
     mov     cx, MAX_PAYLOADS * PAYLOAD_NAME_LEN
@@ -1205,10 +1216,14 @@ cpuid_edx           dd 0
 cpuid_ecx           dd 0
 selected_idx        dw 0
 payload_count       dw 0
+payload_sp          dw 0
 last_error          dw 0
 canary_depth        dw 4
 port_base           dw 0x03F8
 ivt_dump_count      dw 16
+e820_count          dw 0
+conv_mem_kb         dw 0
+e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
 
 nibble_tmp          db 0, 0
 cpu_vendor          times 13 db 0
@@ -1232,6 +1247,7 @@ th_status           db COL_STATUS
 
 sandbox_entry_ptr   dw SANDBOX_ORG + 0, 0x0000
 sandbox_post_ptr    dw SANDBOX_ORG + 3, 0x0000
+shellcode_ptr       dw SHELLCODE_BASE, 0x0000
 theme_set_ptr       dw THEME_ORG + 0, 0x0000
 theme_copy_ptr      dw THEME_ORG + 42, 0x0000
 filter_set_ptr      dw FILTER_ORG + 0, 0x0000
@@ -1240,16 +1256,16 @@ filter_match_ptr    dw FILTER_ORG + 6, 0x0000
 str_sep             db "------------------------------------------------------", 0
 str_env_start       db "[ENV] Running environment security checks...", 0
 str_cpuid_none      db "  [CPUID]   Not supported on this CPU", 0
-str_nx_on           db "  [NX/DEP]  ACTIVE   -- memory regions write-xor-exec", 0
-str_nx_off          db "  [NX/DEP]  INACTIVE -- regions are RWX, no exec guard", 0
-str_smep_on         db "  [SMEP]    ACTIVE   -- supervisor exec of user pages blocked", 0
-str_smep_off        db "  [SMEP]    INACTIVE -- ring0 can exec user-mode pages", 0
+str_nx_on           db "  [NX/DEP]  CPU supports NX, paging off in real mode", 0
+str_nx_off          db "  [NX/DEP]  Not supported by CPU, exec guard absent", 0
+str_smep_on         db "  [SMEP]    CPU supports SMEP, inactive in real mode", 0
+str_smep_off        db "  [SMEP]    Not supported by CPU", 0
 str_cpuid_hdr       db "  [CPUID]   Vendor identification complete", 0
 str_vendor_pfx      db "    Vendor  : ", 0
 str_ram_pfx         db "    RAM     : ", 0
 str_ram_fail        db "  [RAM]     INT 12h query failed", 0
-str_a20_on          db "  [A20]     ENABLED  -- full 21-bit address space active", 0
-str_a20_off         db "  [A20]     DISABLED -- address line 20 wrap-around mode", 0
+str_a20_on          db "  [A20]     ENABLED  -- 21-bit address space live", 0
+str_a20_off         db "  [A20]     DISABLED -- 20-bit wrap-around active", 0
 str_kb              db " KB conventional", 0
 str_exec_dispatch   db "[EXEC] Dispatching selected payload...", 0
 str_pfx_target      db "  Target  : ", 0
@@ -1269,18 +1285,18 @@ str_info_4          db "  Payload : 0xA000  (runtime injection target)", 0
 str_info_5          db "  Theme   : 0xB000  (theme engine, 2 sectors)", 0
 str_info_6          db "  Filter  : 0xC000  (log filter, 2 sectors)", 0
 str_help_hdr        db "[HELP] Command Reference:", 0
-str_help_run        db "  run              Execute selected payload through sandbox", 0
+str_help_run        db "  run              Run selected payload via sandbox", 0
 str_help_list       db "  list             List all available payload modules", 0
-str_help_sel        db "  sel <n> [arg]    Select payload by index, optional argument", 0
+str_help_sel        db "  sel <n> [arg]    Select payload, optional argument", 0
 str_help_sandbox    db "  sandbox          Re-run environment security checks", 0
 str_help_dump       db "  dump <hex>       Hexdump 32 bytes at hex address", 0
-str_help_info       db "  info             Display system memory and module info", 0
+str_help_info       db "  info             Display memory and module layout", 0
 str_help_clear      db "  clear            Clear the execution log panel", 0
 str_help_theme      db "  theme <1-5>      Set color theme", 0
 str_help_themes     db "  themes           List all available themes", 0
 str_help_filter     db "  filter <0-5>     Filter log by color", 0
 str_help_filters    db "  filters          List all available log filters", 0
-str_help_errors     db "  errors           Show last error code and description", 0
+str_help_errors     db "  errors           Show last error and description", 0
 str_sel_ok          db "[OK] Payload selection updated.", 0
 str_err_bad_idx     db "[ERR] Invalid index. Provide a decimal number.", 0
 str_err_oob         db "[ERR] Index out of range.", 0
@@ -1317,23 +1333,23 @@ str_errstr_theme    db "Invalid theme index (1-5)", 0
 str_errstr_filter   db "Invalid filter index (0-5)", 0
 str_errstr_e820     db "E820 memory map query failed", 0
 str_errstr_unknown  db "Unknown error", 0
-str_msgbox_hdr      db "[PAYLOAD:MSGBOX] Writing segment probe stub to 0xA000...", 0
-str_injected        db "  Shellcode written. Transferring control to 0xA000...", 0
-str_returned        db "  Returned cleanly. Stack and segment registers intact.", 0
+str_msgbox_hdr      db "[PAYLOAD:MSGBOX] Writing probe stub to 0xA000...", 0
+str_injected        db "  Shellcode written. Jumping to 0xA000...", 0
+str_returned        db "  Returned cleanly. Registers intact.", 0
 str_memwalk_hdr     db "[PAYLOAD:MEMWALK] Dumping BIOS Data Area (0x0400+):", 0
 str_port_hdr        db "[PAYLOAD:PORTPROBE] Sampling I/O ports:", 0
-str_stack_hdr       db "[PAYLOAD:STACKSMASH] Analyzing stack frame integrity...", 0
+str_stack_hdr       db "[PAYLOAD:STACKSMASH] Analyzing stack frame...", 0
 str_canary_write    db "  Writing canary pattern 0xDEAD to stack...", 0
 str_stack_ok        db "  All canaries intact. Stack integrity: PASS", 0
 str_stack_corrupt   db "[ERR] Stack corruption detected! Canary mismatch.", 0
-str_nx_hdr          db "[PAYLOAD:NXPROBE] Testing execute permission on 0xA000...", 0
-str_nx_exec         db "  NX inactive. Writing RET stub and executing...", 0
-str_nx_done         db "  Execution from data region succeeded. NX: ABSENT", 0
-str_nx_blocked      db "  NX active. Direct execution attempt would fault.", 0
+str_nx_hdr          db "[PAYLOAD:NXPROBE] Testing execute at 0xA000...", 0
+str_nx_exec         db "  Writing RET stub at 0xA000 and executing...", 0
+str_nx_done         db "  Data region executed. NX/DEP not enforced", 0
+str_nx_blocked      db "  Direct execution attempt would fault.", 0
 str_cpu_hdr         db "[PAYLOAD:CPUINFO] Enumerating CPU via CPUID leaves...", 0
-str_ivt_hdr         db "[PAYLOAD:IVTDUMP] Dumping interrupt vector table (0x0000):", 0
+str_ivt_hdr         db "[PAYLOAD:IVTDUMP] Dumping IVT at 0x0000:", 0
 str_memmap_hdr      db "[PAYLOAD:MEMMAP] Querying E820 system memory map...", 0
-str_e820_fail       db "[ERR] E820 unsupported or INT 15h failed on this system.", 0
+str_e820_fail       db "[ERR] E820 unsupported or INT 15h failed.", 0
 str_e820_fallback   db "  Falling back to INT 12h conventional memory query.", 0
 str_e820_no_mem     db "[ERR] INT 12h also failed. Memory info unavailable.", 0
 str_e820_entries    db "  E820 entries found: ", 0
@@ -1358,13 +1374,14 @@ str_pfx_brand       db "  Brand  : ", 0
 str_pfx_step        db "  Step   : ", 0
 str_pfx_vec         db "  VEC[0x", 0
 str_colon_sp        db "]: ", 0
+str_colon           db ": ", 0
 str_arrow           db " -> 0x", 0
 str_space           db " ", 0
 
 str_pl_msgbox       db "MSGBOX     - Segment register probe", 0
 str_pl_memwalk      db "MEMWALK    - BDA memory region walker", 0
-str_pl_portprobe    db "PORTPROBE  - I/O port sampler [arg: hex port]", 0
-str_pl_stacksmash   db "STACKSMASH - Canary integrity test [!] [arg: depth]", 0
+str_pl_portprobe    db "PORTPROBE  - I/O port sampler [arg: port]", 0
+str_pl_stacksmash   db "STACKSMASH - Canary test [!] [arg: depth]", 0
 str_pl_nxprobe      db "NXPROBE    - NX/DEP execution probe", 0
 str_pl_cpuinfo      db "CPUINFO    - Full CPUID enumeration", 0
 str_pl_ivtdump      db "IVTDUMP    - IVT vector dump [arg: count]", 0

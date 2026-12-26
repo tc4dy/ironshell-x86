@@ -24,10 +24,12 @@ uint_to_str:
 
 .copy:
     lodsb
-    stosb
+    mov     [di], al
+    inc     di
     test    al, al
     jnz     .copy
 
+.done:
     pop     si
     pop     dx
     pop     cx
@@ -49,11 +51,13 @@ hex_byte_to_str:
     mov     ah, al
     shr     al, 4
     call    hex_nibble_to_ascii
-    stosb
+    mov     [di], al
+    inc     di
     mov     al, ah
     and     al, 0x0F
     call    hex_nibble_to_ascii
-    stosb
+    mov     [di], al
+    inc     di
     pop     ax
     ret
 

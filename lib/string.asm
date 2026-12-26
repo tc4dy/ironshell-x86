@@ -60,6 +60,12 @@ strcmp_pfx:
     inc     di
     jmp     .loop
 .match:
+    mov     al, [si]
+    test    al, al
+    jz      .matched
+    cmp     al, 0x20
+    jne     .ne
+.matched:
     pop     di
     pop     si
     xor     ax, ax
@@ -76,7 +82,8 @@ strcpy_bounded:
     test    cx, cx
     jz      .term
     lodsb
-    stosb
+    mov     [di], al
+    inc     di
     test    al, al
     jz      .done
     dec     cx

@@ -6,24 +6,23 @@
 INPUT_BUF_SIZE          equ 128
 HIST_DEPTH              equ 16
 HIST_ENTRY_SIZE         equ 64
+HIST_NONE               equ 0xFFFF
 
 input_init:
     pusha
-    mov     word [input_len], 0
     mov     word [hist_head], 0
     mov     word [hist_count], 0
-    mov     word [hist_cursor], 0
-
-    mov     di, input_buf
-    mov     cx, INPUT_BUF_SIZE
-    xor     al, al
-    rep     stosb
+    mov     word [hist_cursor], HIST_NONE
 
     mov     di, hist_buf
     mov     cx, HIST_DEPTH * HIST_ENTRY_SIZE
     xor     al, al
-    rep     stosb
+.clear_hist:
+    mov     [di], al
+    inc     di
+    loop    .clear_hist
 
+    call    input_clear
     popa
     ret
 
@@ -32,7 +31,10 @@ input_clear:
     mov     di, input_buf
     mov     cx, INPUT_BUF_SIZE
     xor     al, al
-    rep     stosb
+.clear_buf:
+    mov     [di], al
+    inc     di
+    loop    .clear_buf
     mov     word [input_len], 0
     popa
     ret
@@ -68,9 +70,22 @@ input_echo_newline:
     popa
     ret
 
+input_show_buffer:
+    pusha
+    mov     si, input_buf
+    mov     cx, [input_len]
+    test    cx, cx
+    jz      .done
+.loop:
+    lodsb
+    call    input_echo_char
+    loop    .loop
+.done:
+    popa
+    ret
+
 hist_push:
     pusha
-
     mov     ax, [input_len]
     test    ax, ax
     jz      .done
@@ -83,125 +98,149 @@ hist_push:
 
     mov     si, input_buf
     mov     cx, HIST_ENTRY_SIZE - 1
-    rep     movsb
+.copy:
+    test    cx, cx
+    jz      .term
+    mov     al, [si]
+    test    al, al
+    jz      .term
+    mov     [di], al
+    inc     si
+    inc     di
+    dec     cx
+    jmp     .copy
+.term:
     mov     byte [di], 0
 
     inc     word [hist_head]
     cmp     word [hist_head], HIST_DEPTH
-    jl      .ok
+    jl      .head_ok
     mov     word [hist_head], 0
-
-.ok:
+.head_ok:
     cmp     word [hist_count], HIST_DEPTH
-    jge     .max
+    jge     .count_ok
     inc     word [hist_count]
-
-.max:
-    mov     ax, [hist_head]
-    mov     [hist_cursor], ax
-
+.count_ok:
+    mov     word [hist_cursor], HIST_NONE
 .done:
     popa
     ret
 
-hist_prev:
+hist_load_slot:
     pusha
-
-    cmp     word [hist_count], 0
-    je      .done
-
-    mov     ax, [hist_cursor]
-    test    ax, ax
-    jz      .wrap
-    dec     ax
-    jmp     .load
-
-.wrap:
-    mov     ax, HIST_DEPTH - 1
-
-.load:
-    mov     [hist_cursor], ax
-
     mov     bx, HIST_ENTRY_SIZE
     mul     bx
     mov     si, hist_buf
     add     si, ax
 
     mov     di, input_buf
-    mov     cx, HIST_ENTRY_SIZE
-    rep     movsb
+    mov     cx, INPUT_BUF_SIZE
+.clear:
+    mov     byte [di], 0
+    inc     di
+    loop    .clear
 
     mov     di, input_buf
-    mov     cx, INPUT_BUF_SIZE
-    xor     al, al
-    repne   scasb
-    jne     .max_len
+    mov     cx, HIST_ENTRY_SIZE
+.copy:
+    mov     al, [si]
+    mov     [di], al
+    test    al, al
+    jz      .copied
+    inc     si
+    inc     di
+    dec     cx
+    jnz     .copy
+    mov     byte [di], 0
+.copied:
+    mov     di, input_buf
+    xor     cx, cx
+.count:
+    cmp     byte [di], 0
+    je      .done
+    inc     di
+    inc     cx
+    cmp     cx, INPUT_BUF_SIZE - 1
+    jb      .count
+.done:
+    mov     [input_len], cx
+    popa
+    ret
 
-    mov     ax, di
-    sub     ax, input_buf
+hist_prev:
+    pusha
+    cmp     word [hist_count], 0
+    je      .done
+    mov     ax, [hist_cursor]
+    cmp     ax, HIST_NONE
+    jne     .have_cursor
+
+    mov     ax, [hist_head]
     dec     ax
-    cmp     ax, INPUT_BUF_SIZE - 1
-    jbe     .set_len
+    jnc     .set_cursor
+    mov     ax, HIST_DEPTH - 1
+    jmp     .set_cursor
 
-.max_len:
-    mov     ax, INPUT_BUF_SIZE - 1
+.have_cursor:
+    cmp     word [hist_count], HIST_DEPTH
+    jae     .full_prev
+    test    ax, ax
+    jz      .done
+    dec     ax
+    jmp     .set_cursor
 
-.set_len:
-    mov     [input_len], ax
-
+.full_prev:
+    cmp     ax, [hist_head]
+    je      .done
+    dec     ax
+    jnc     .set_cursor
+    mov     ax, HIST_DEPTH - 1
+.set_cursor:
+    mov     [hist_cursor], ax
+    call    hist_load_slot
 .done:
     popa
     ret
 
 hist_next:
     pusha
-
     cmp     word [hist_count], 0
     je      .done
-
     mov     ax, [hist_cursor]
+    cmp     ax, HIST_NONE
+    je      .done
+
+    mov     bx, [hist_head]
+    dec     bx
+    jnc     .newest_ok
+    mov     bx, HIST_DEPTH - 1
+.newest_ok:
+    cmp     ax, bx
+    je      .clear_line
+    cmp     word [hist_count], HIST_DEPTH
+    jb      .not_full
     inc     ax
     cmp     ax, HIST_DEPTH
-    jl      .load
+    jb      .set_cursor
     xor     ax, ax
-
-.load:
+    jmp     .set_cursor
+.not_full:
+    inc     ax
+    cmp     ax, [hist_count]
+    jae     .clear_line
+.set_cursor:
     mov     [hist_cursor], ax
-
-    mov     bx, HIST_ENTRY_SIZE
-    mul     bx
-    mov     si, hist_buf
-    add     si, ax
-
-    mov     di, input_buf
-    mov     cx, HIST_ENTRY_SIZE
-    rep     movsb
-
-    mov     di, input_buf
-    mov     cx, INPUT_BUF_SIZE
-    xor     al, al
-    repne   scasb
-    jne     .max_len
-
-    mov     ax, di
-    sub     ax, input_buf
-    dec     ax
-    cmp     ax, INPUT_BUF_SIZE - 1
-    jbe     .set_len
-
-.max_len:
-    mov     ax, INPUT_BUF_SIZE - 1
-
-.set_len:
-    mov     [input_len], ax
-
+    call    hist_load_slot
+    jmp     .done
+.clear_line:
+    mov     word [hist_cursor], HIST_NONE
+    call    input_clear
 .done:
     popa
     ret
 
 input_readline:
     pusha
-
     call    input_clear
 
     xor     cx, cx
@@ -221,7 +260,8 @@ input_readline:
     cmp     cx, INPUT_BUF_SIZE - 1
     jge     .key
 
-    stosb
+    mov     [di], al
+    inc     di
     inc     cx
     call    input_echo_char
     jmp     .key
@@ -239,18 +279,26 @@ input_readline:
 
 .hist_up:
     call    hist_prev
-    jmp     .key
+    jmp     .recall
 
 .hist_down:
     call    hist_next
+.recall:
+    call    ui_draw_prompt
+    call    input_show_buffer
+    mov     cx, [input_len]
+    mov     di, input_buf
+    add     di, cx
     jmp     .key
 
 .pgup:
     call    log_scroll_up
+    call    ui_redraw_log_panel
     jmp     .key
 
 .pgdn:
     call    log_scroll_down
+    call    ui_redraw_log_panel
     jmp     .key
 
 .backspace:
@@ -268,7 +316,6 @@ input_readline:
     test    cx, cx
     jz      .done
     call    hist_push
-
 .done:
     popa
     ret

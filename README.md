@@ -310,9 +310,12 @@ ironshell-x86/
 │   ├── log.asm             # Ring buffer log
 │   ├── menu.asm            # TUI frames and panels
 │   └── screen.asm          # VGA text mode routines
-├── Photos/
+├── assets/
 │   ├── ironshell_x86_banner.svg
-│   └── update_scheme.png
+│   ├── scheme.png
+│   ├── scheme2.1.7.svg
+│   ├── update_scheme.png
+│   └── readme.txt
 ├── .gitignore
 ├── autosetup.sh
 ├── CHANGELOG.md
@@ -353,4 +356,4 @@ ironshell-x86/
 **v1.0** — Initial release
 
 - 2-stage bootloader, 7 payloads, basic sandbox with 4 policies.
-- For the full changelog across all versions, see [CHANGELOG.md](https://changelog.md/).
+- For the full changelog across all versions, see [CHANGELOG.md](CHANGELOG.md).

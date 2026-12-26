@@ -17,11 +17,11 @@ COL_ACCENT      equ 0x0B
 COL_DIM         equ 0x08
 
 filter_api:
-filter_api_set:   jmp near filter_set
-filter_api_get:   jmp near filter_get
-filter_api_match: jmp near filter_match
-filter_api_name:  jmp near filter_get_name
-filter_api_list:  jmp near filter_list_entry
+filter_api_set:   jmp strict near filter_set
+filter_api_get:   jmp strict near filter_get
+filter_api_match: jmp strict near filter_match
+filter_api_name:  jmp strict near filter_get_name
+filter_api_list:  jmp strict near filter_list_entry
 
 filter_set:
     cmp     al, FILTER_ACCENT
@@ -46,37 +46,37 @@ filter_match:
 
     cmp     bl, FILTER_INFO
     jne     .chk_warn
-    cmp     al, COL_DIM
+    cmp     al, LOG_SLOT_DIM
     je      .pass
-    cmp     al, COL_ACCENT
+    cmp     al, LOG_SLOT_ACCENT
     je      .pass
     jmp     .fail
 
 .chk_warn:
     cmp     bl, FILTER_WARN
     jne     .chk_error
-    cmp     al, COL_WARN
+    cmp     al, LOG_SLOT_WARN
     je      .pass
     jmp     .fail
 
 .chk_error:
     cmp     bl, FILTER_ERROR
     jne     .chk_success
-    cmp     al, COL_ERROR
+    cmp     al, LOG_SLOT_ERROR
     je      .pass
     jmp     .fail
 
 .chk_success:
     cmp     bl, FILTER_SUCCESS
     jne     .chk_accent
-    cmp     al, COL_SUCCESS
+    cmp     al, LOG_SLOT_SUCCESS
     je      .pass
     jmp     .fail
 
 .chk_accent:
     cmp     bl, FILTER_ACCENT
     jne     .fail
-    cmp     al, COL_ACCENT
+    cmp     al, LOG_SLOT_ACCENT
     je      .pass
     jmp     .fail
 

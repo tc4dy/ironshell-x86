@@ -12,6 +12,7 @@ ivt_snapshot:
     pusha
     push    ds
     push    es
+    cld
 
     xor     ax, ax
     mov     ds, ax
@@ -33,6 +34,7 @@ ivt_diff_restore:
     pusha
     push    ds
     push    es
+    cld
 
     cmp     byte [ivt_snap_valid], 1
     jne     .no_snapshot
@@ -106,6 +108,7 @@ ivt_diff_restore:
 ivt_clear_snapshot:
     pusha
     push    es
+    cld
 
     xor     ax, ax
     mov     es, ax

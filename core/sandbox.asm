@@ -1,18 +1,17 @@
 %include "config/memory.asm"
 %include "config/errors.asm"
 %include "config/policies.asm"
-%include "core/ivt.asm"
 
 BITS 16
 ORG SANDBOX_ORG
 
 sandbox_api:
-sandbox_api_entry:      jmp near sandbox_entry
-sandbox_api_post_exec:  jmp near sandbox_post_exec
-sandbox_api_set_policy: jmp near sandbox_set_policy
-sandbox_api_get_policy: jmp near sandbox_get_policy
-sandbox_api_get_score:  jmp near sandbox_get_score
-sandbox_api_reset:      jmp near sandbox_reset
+sandbox_api_entry:      jmp strict near sandbox_entry
+sandbox_api_post_exec:  jmp strict near sandbox_post_exec
+sandbox_api_set_policy: jmp strict near sandbox_set_policy
+sandbox_api_get_policy: jmp strict near sandbox_get_policy
+sandbox_api_get_score:  jmp strict near sandbox_get_score
+sandbox_api_reset:      jmp strict near sandbox_reset
 
 sandbox_entry:
     push    bp
@@ -21,9 +20,17 @@ sandbox_entry:
     push    ds
     push    es
 
+    mov     bx, ds
+    mov     cx, es
+    mov     dx, ss
+
     xor     ax, ax
     mov     ds, ax
     mov     es, ax
+
+    mov     [snap_ds], bx
+    mov     [snap_es], cx
+    mov     [snap_ss], dx
 
     mov     al, [bp+8]
     mov     [payload_flags], al
@@ -34,8 +41,8 @@ sandbox_entry:
     call    sb_pre_exec
     jc      .blocked
 
+    inc     word [exec_count]
     call    sb_call_ivt_snapshot
-    call    sb_snapshot_regs
     clc
     jmp     .exit
 
@@ -50,50 +57,85 @@ sandbox_entry:
     retf    4
 
 sandbox_post_exec:
+    push    bp
+    mov     bp, sp
     pusha
     push    ds
     push    es
+
+    mov     bl, al
+    mov     bh, 0
+    mov     cx, ds
+    mov     dx, es
+    mov     di, ss
 
     xor     ax, ax
     mov     ds, ax
     mov     es, ax
 
-    call    sb_call_ivt_diff
     call    sb_check_regs
+    call    sb_call_ivt_diff
     call    sb_update_score
 
     pop     es
     pop     ds
     popa
+    pop     bp
     retf
 
 sandbox_set_policy:
+    push    ds
+    push    ax
+    xor     ax, ax
+    mov     ds, ax
+    pop     ax
     cmp     al, POLICY_LOCKDOWN
     ja      .reject
     mov     [active_policy], al
     clc
-    retf
+    jmp     .done
 .reject:
     stc
+.done:
+    pop     ds
     retf
 
 sandbox_get_policy:
+    push    ds
+    push    ax
+    xor     ax, ax
+    mov     ds, ax
+    pop     ax
     mov     al, [active_policy]
+    pop     ds
     retf
 
 sandbox_get_score:
+    push    ds
+    push    ax
+    xor     ax, ax
+    mov     ds, ax
+    pop     ax
     mov     al, [policy_score]
+    pop     ds
     retf
 
 sandbox_reset:
     pusha
+    push    ds
+    xor     ax, ax
+    mov     ds, ax
     mov     byte [active_policy], POLICY_BLOCK_DANGER
     mov     byte [policy_score], 100
     mov     word [violation_count], 0
+    mov     word [scored_violations], 0
     mov     word [exec_count], 0
     mov     byte [payload_flags], 0
     mov     word [payload_index], 0
+    mov     word [sb_log_ptr], 0
+    mov     word [sb_log_count], 0
     call    sb_call_ivt_clear
+    pop     ds
     popa
     retf
 
@@ -204,12 +246,35 @@ sb_pre_exec:
     jmp     .fail
 
 .audit:
+    test    byte [payload_flags], EXEC_FLAG_DANGEROUS
+    jz      .audit_bounds
+    mov     si, msg_blocked_danger
+    call    sb_log_violation
+    inc     word [violation_count]
+.audit_bounds:
+    call    sb_check_bounds
+    jc      .audit_oob
+    jmp     .audit_scan
+.audit_oob:
+    mov     si, msg_oob
+    call    sb_log_violation
+    inc     word [violation_count]
+.audit_scan:
+    call    sb_scan_opcodes
+    jc      .audit_badop
+    jmp     .audit_pass
+.audit_badop:
+    mov     si, msg_bad_opcode
+    call    sb_log_violation
+    inc     word [violation_count]
+.audit_pass:
     popa
     clc
     ret
 
 .fail:
     inc     word [violation_count]
+    call    sb_update_score
     popa
     stc
     ret
@@ -254,6 +319,10 @@ sb_scan_opcodes:
     cmp     al, 0xED
     je      .io
     cmp     al, 0xF4
+    je      .hlt_insn
+    cmp     al, 0xFA
+    je      .hlt_insn
+    cmp     al, 0xFB
     je      .hlt_insn
     cmp     al, 0x0F
     je      .prefix_0f
@@ -311,83 +380,67 @@ sb_scan_opcodes:
     clc
     ret
 
-sb_snapshot_regs:
-    push    bp
-    mov     bp, sp
-    mov     ax, [bp+2]
-    mov     [snap_bp], ax
-
-    mov     [snap_ax], ax
-    mov     [snap_bx], bx
-    mov     [snap_cx], cx
-    mov     [snap_dx], dx
-    mov     [snap_si], si
-    mov     [snap_di], di
-    mov     [snap_sp], sp
-    mov     ax, ss
-    mov     [snap_ss], ax
-    mov     ax, ds
-    mov     [snap_ds], ax
-    mov     ax, es
-    mov     [snap_es], ax
-    pushf
-    pop     ax
-    mov     [snap_flags], ax
-
-    pop     bp
-    ret
-
 sb_check_regs:
     pusha
+    push    ds
+    push    es
 
-    mov     ax, ds
-    cmp     ax, [snap_ds]
-    jne     .ds_bad
+    xor     ax, ax
+    mov     ds, ax
+    mov     es, ax
 
-    mov     ax, es
-    cmp     ax, [snap_es]
-    jne     .es_bad
-
-    jmp     .done
-
-.ds_bad:
+    test    bx, bx
+    jz      .sp_ok
+    mov     si, msg_sp_changed
+    call    sb_log_violation
+    inc     word [violation_count]
+.sp_ok:
+    cmp     cx, [snap_ds]
+    je      .ds_ok
     mov     si, msg_ds_changed
     call    sb_log_violation
     inc     word [violation_count]
-    jmp     .done
-
-.es_bad:
+.ds_ok:
+    cmp     dx, [snap_es]
+    je      .es_ok
     mov     si, msg_es_changed
     call    sb_log_violation
     inc     word [violation_count]
-
-.done:
+.es_ok:
+    cmp     di, [snap_ss]
+    je      .ss_ok
+    mov     si, msg_ss_changed
+    call    sb_log_violation
+    inc     word [violation_count]
+.ss_ok:
+    pop     es
+    pop     ds
     popa
     ret
 
 sb_update_score:
     pusha
 
+    mov     ax, [violation_count]
+    cmp     ax, [scored_violations]
+    je      .done
+
+    mov     bx, ax
+    sub     bx, [scored_violations]
+    mov     [scored_violations], ax
+
+.deduct:
     mov     al, [policy_score]
-    mov     bx, [violation_count]
-    test    bx, bx
-    jz      .done
-
-    cmp     bx, 5
-    jge     .heavy
-
+    cmp     al, 5
+    jb      .zero
     sub     al, 5
     jmp     .store
-
-.heavy:
-    sub     al, 20
-
-.store:
-    jnc     .save
+.zero:
     xor     al, al
-
-.save:
+.store:
     mov     [policy_score], al
+    dec     bx
+    jnz     .deduct
 
 .done:
     popa
@@ -401,6 +454,7 @@ sb_log_violation:
     xor     ax, ax
     mov     ds, ax
     mov     es, ax
+    cld
 
     mov     ax, [sb_log_ptr]
     cmp     ax, LOG_MAX * LOG_ENTRY_SIZE
@@ -440,6 +494,7 @@ sb_log_violation:
 active_policy       db POLICY_BLOCK_DANGER
 policy_score        db 100
 violation_count     dw 0
+scored_violations   dw 0
 exec_count          dw 0
 sb_log_ptr          dw 0
 sb_log_count        dw 0
@@ -448,18 +503,9 @@ payload_flags       db 0
 payload_index       dw 0
 payload_exec_addr   dw SHELLCODE_BASE
 
-snap_ax             dw 0
-snap_bx             dw 0
-snap_cx             dw 0
-snap_dx             dw 0
-snap_si             dw 0
-snap_di             dw 0
-snap_bp             dw 0
-snap_sp             dw 0
 snap_ss             dw 0
 snap_ds             dw 0
 snap_es             dw 0
-snap_flags          dw 0
 
 ivt_snapshot_ptr    dw  ivt_snapshot, SANDBOX_SEG
 ivt_diff_ptr        dw  ivt_diff_restore, SANDBOX_SEG
@@ -474,5 +520,9 @@ msg_bad_opcode      db "Privileged opcode detected in payload scan", 0
 msg_ivt_restored    db "IVT modified, auto-restored to snapshot", 0
 msg_ds_changed      db "Data segment register modified by payload", 0
 msg_es_changed      db "Extra segment register modified by payload", 0
+msg_sp_changed      db "Stack pointer modified by payload", 0
+msg_ss_changed      db "Stack segment register modified by payload", 0
+
+%include "core/ivt.asm"
 
 times SANDBOX_MAX_BYTES - ($ - $$) db 0

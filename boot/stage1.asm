@@ -12,6 +12,7 @@ stage1_start:
     mov     ss, ax
     mov     sp, STAGE1_ORG
     sti
+    cld
 
     mov     [BOOT_DRIVE_ADDR], dl
 

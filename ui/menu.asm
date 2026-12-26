@@ -6,6 +6,7 @@
 ui_draw_frame:
     pusha
     push    es
+    cld
 
     mov     ax, VGA_SEG
     mov     es, ax
@@ -27,7 +28,7 @@ ui_draw_frame:
     mov     ah, [th_title]
     call    ui_vga_puts
 
-    mov     di, (TITLE_ROW * SCREEN_COLS + 60) * 2
+    mov     di, (TITLE_ROW * SCREEN_COLS + 68) * 2
     mov     si, str_build
     mov     ah, [th_title]
     call    ui_vga_puts
@@ -118,7 +119,7 @@ ui_draw_frame:
     rep     stosw
     mov     al, 0xC1
     stosw
-    mov     cx, SCREEN_COLS - LEFT_PANEL_COLS - 3
+    mov     cx, SCREEN_COLS - LEFT_PANEL_COLS - 2
     mov     al, 0xC4
     rep     stosw
     mov     al, 0xD9
@@ -131,6 +132,7 @@ ui_draw_frame:
 ui_draw_statusbar:
     pusha
     push    es
+    cld
 
     mov     ax, VGA_SEG
     mov     es, ax
@@ -153,6 +155,7 @@ ui_draw_statusbar:
 ui_draw_prompt:
     pusha
     push    es
+    cld
 
     mov     ax, VGA_SEG
     mov     es, ax
@@ -181,6 +184,7 @@ ui_draw_prompt:
 ui_redraw_payload_list:
     pusha
     push    es
+    cld
 
     mov     ax, VGA_SEG
     mov     es, ax
@@ -243,14 +247,23 @@ ui_redraw_payload_list:
 .print:
     push    cx
     push    bx
-
+    push    ax
     mov     ax, cx
     mov     bx, PAYLOAD_NAME_LEN
     mul     bx
     mov     si, payload_names
     add     si, ax
-    call    ui_vga_puts
-
+    pop     ax
+    mov     cx, LEFT_PANEL_COLS - 3
+.name_draw:
+    lodsb
+    test    al, al
+    jz      .name_end
+    mov     [es:di], ax
+    add     di, 2
+    dec     cx
+    jnz     .name_draw
+.name_end:
     pop     bx
     pop     cx
     inc     cx
@@ -279,12 +292,12 @@ ui_vga_puts:
     pop     si
     ret
 
-str_title           db "  SX-SANDBOX  >>  SHELLCODE EXECUTION & ANALYSIS ENVIRONMENT  //  x86 REAL MODE", 0
+str_title           db "  SX-SANDBOX  >>  SHELLCODE EXECUTION & ANALYSIS ENVIRONMENT", 0
 str_build           db "BUILD 2.1.7", 0
 str_subtitle        db "Arch: x86-16  |  Mode: Real  |  BIOS: Legacy INT  |  Target: 0xA000", 0
 str_panel_payloads  db "PAYLOADS", 0
 str_panel_log       db "EXECUTION LOG", 0
-str_status          db "  run  list  sel <n> [arg]  dump  theme <n>  filter <n>  themes  filters  sandbox  help", 0
+str_status          db "  run list sel dump info theme filter themes filters sandbox errors help", 0
 str_prompt          db "sx-sandbox> ", 0
 
 %endif

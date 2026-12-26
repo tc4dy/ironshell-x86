@@ -32,20 +32,20 @@ payload_msgbox:
     mov     es, ax
 
     mov     si, str_msgbox_hdr
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
     mov     word [es:SHELLCODE_BASE + 0], 0xC0B8
-    mov     word [es:SHELLCODE_BASE + 2], 0xC307
+    mov     word [es:SHELLCODE_BASE + 2], 0xCB07
 
     mov     si, str_injected
-    mov     bl, [th_accent]
+    mov     bl, LOG_SLOT_ACCENT
     call    log_colored
 
-    call    SHELLCODE_BASE
+    call    far [cs:shellcode_ptr]
 
     mov     si, str_returned
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
     pop     es
@@ -61,7 +61,7 @@ payload_memwalk:
     mov     es, ax
 
     mov     si, str_memwalk_hdr
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
     mov     cx, 16
@@ -96,7 +96,7 @@ payload_portprobe:
     pusha
 
     mov     si, str_port_hdr
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
     mov     ax, [selected_idx]
@@ -139,7 +139,7 @@ payload_portprobe:
     call    emit_hex_byte_nl
 
     pop     dx
-    add     dx, 8
+    inc     dx
     pop     cx
     loop    .row
 
@@ -151,7 +151,7 @@ payload_stacksmash:
     pusha
 
     mov     si, str_stack_hdr
-    mov     bl, [th_warn]
+    mov     bl, LOG_SLOT_WARN
     call    log_colored
 
     mov     ax, ss
@@ -191,9 +191,10 @@ payload_stacksmash:
 
 .do_canary:
     mov     si, str_canary_write
-    mov     bl, [th_warn]
+    mov     bl, LOG_SLOT_WARN
     call    log_colored
 
+    mov     bp, sp
     mov     cx, [canary_depth]
     test    cx, cx
     jz      .corrupt
@@ -210,13 +211,14 @@ payload_stacksmash:
     loop    .check_canary
 
     mov     si, str_stack_ok
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
     popa
     clc
     ret
 
 .corrupt:
+    mov     sp, bp
     mov     word [last_error], ERR_SANDBOX_BLOCK
     mov     si, str_stack_corrupt
     call    log_error_msg
@@ -228,34 +230,23 @@ payload_nxprobe:
     pusha
 
     mov     si, str_nx_hdr
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
-
-    cmp     byte [nx_active], 1
-    je      .nx_present
 
     push    es
     xor     ax, ax
     mov     es, ax
-    mov     byte [es:SHELLCODE_BASE], 0xC3
+    mov     byte [es:SHELLCODE_BASE], 0xCB
     pop     es
 
     mov     si, str_nx_exec
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
-    call    SHELLCODE_BASE
+    call    far [cs:shellcode_ptr]
 
     mov     si, str_nx_done
-    mov     bl, [th_success]
-    call    log_colored
-    popa
-    clc
-    ret
-
-.nx_present:
-    mov     si, str_nx_blocked
-    mov     bl, [th_warn]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
     popa
     clc
@@ -265,7 +256,7 @@ payload_cpuinfo:
     pusha
 
     mov     si, str_cpu_hdr
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
     call    sysinfo_check_cpuid
@@ -301,19 +292,19 @@ payload_cpuinfo:
     mov     si, str_pfx_brand
     call    log_partial
     mov     si, cpu_brand
-    mov     bl, [th_bright]
+    mov     bl, LOG_SLOT_BRIGHT
     call    log_colored
     jmp     .features
 
 .no_brand:
     mov     si, str_no_brand
-    mov     bl, [th_dim]
+    mov     bl, LOG_SLOT_DIM
     call    log_colored
     jmp     .done
 
 .no_cpuid:
     mov     si, str_cpuid_none
-    mov     bl, [th_warn]
+    mov     bl, LOG_SLOT_WARN
     call    log_colored
     jmp     .done
 
@@ -332,19 +323,19 @@ payload_cpuinfo:
     test    edx, (1 << 25)
     jz      .no_sse
     mov     si, str_feat_sse
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 .no_sse:
     test    edx, (1 << 26)
     jz      .no_sse2
     mov     si, str_feat_sse2
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 .no_sse2:
     test    ecx, (1 << 28)
     jz      .done
     mov     si, str_feat_avx
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
 .done:
@@ -360,7 +351,7 @@ payload_ivtdump:
     mov     es, ax
 
     mov     si, str_ivt_hdr
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
     mov     ax, [selected_idx]
@@ -402,7 +393,7 @@ payload_ivtdump:
 
     mov     ax, [es:bx]
     call    emit_hex_word
-    mov     si, str_colon_sp
+    mov     si, str_colon
     call    log_partial
     mov     ax, [es:bx+2]
     call    emit_hex_word_nl
@@ -421,27 +412,27 @@ payload_memmap:
     pusha
 
     mov     si, str_memmap_hdr
-    mov     bl, [th_success]
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
     call    sysinfo_e820
     jc      .e820_fail
 
-    mov     cx, [E820_COUNT_ADDR]
+    mov     cx, [e820_count]
     test    cx, cx
     jz      .e820_fail
 
     mov     si, str_e820_entries
     call    log_partial
-    mov     ax, [E820_COUNT_ADDR]
+    mov     ax, [e820_count]
     call    log_decimal
     call    emit_newline
 
     mov     bx, 0
-    mov     di, E820_BUF_ADDR
+    mov     di, e820_buf
 
 .print_loop:
-    cmp     bx, [E820_COUNT_ADDR]
+    cmp     bx, [e820_count]
     jge     .print_done
 
     push    bx
@@ -456,9 +447,9 @@ payload_memmap:
 
     mov     si, str_e820_len
     call    log_partial
-    mov     ax, [di + 6]
+    mov     ax, [di + 10]
     call    emit_hex_word
-    mov     ax, [di + 4]
+    mov     ax, [di + 8]
     call    emit_hex_word
 
     mov     si, str_e820_type
@@ -517,15 +508,15 @@ payload_memmap:
     jc      .ram_fail
 
     mov     si, str_e820_fallback
-    mov     bl, [th_warn]
+    mov     bl, LOG_SLOT_WARN
     call    log_colored
 
     mov     si, str_ram_pfx
     call    log_partial
-    mov     ax, [CONV_MEM_KB_ADDR]
+    mov     ax, [conv_mem_kb]
     call    log_decimal
     mov     si, str_kb
-    mov     bl, [th_dim]
+    mov     bl, LOG_SLOT_DIM
     call    log_colored
 
     popa
