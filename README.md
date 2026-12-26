@@ -19,7 +19,7 @@
 - [+] **Modular Directory Structure** — Code is strictly separated into `boot/`, `config/`, `core/`, `lib/`, and `ui/` for maintainability and isolated testing.
 - [+] **TUI Shell** — Full interactive terminal UI with a dual-panel VGA layout, command history (↑↓), page scroll (PgUp/PgDn), and a live execution log.
 - [+] **8 Injectable Payloads** — MSGBOX, MEMWALK, PORTPROBE, STACKSMASH, NXPROBE, CPUINFO, IVTDUMP, MEMMAP.
-- [+] **Sandbox v2.1.7** — 4 enforcement policies, dynamic opcode scanning up to 512 bytes, `CLI`/`STI` protected IVT snapshot & auto-restore, and register integrity checks (SS, DS, ES, SP).
+- [+] **Sandbox v2.1.8** — 4 enforcement policies, dynamic opcode scanning up to 512 bytes, `CLI`/`STI` protected IVT snapshot & auto-restore, and register integrity checks (SS, DS, ES, SP).
 - [+] **Theme Engine** — 5 color themes (COLOR, MONO, HACKER, RETRO, STEALTH) loaded as a standalone module at `0xB000`, accessed via a stable API jump table.
 - [+] **Log Filter System** — 6 filter modes (ALL, INFO, WARN, ERROR, SUCCESS, ACCENT) loaded as a standalone module at `0xC000`.
 - [+] **Hardware Analysis** — CPUID vendor/brand/feature detection, A20 gate test, E820 memory map, conventional memory sizing.
@@ -31,7 +31,7 @@
 
 ## Schematic of the Working and Execution Logic
 
-![Scheme](/assets/scheme2.1.7.svg)
+![Scheme](/assets/scheme2.1.8.svg)
 
 ---
 
@@ -163,7 +163,7 @@ The filter engine loads as a standalone module at **0xC000**. Filtering is appli
 
 ---
 
-## [#] Sandbox v2.1.7
+## [#] Sandbox v2.1.8
 
 The sandbox module (`core/sandbox.asm`) loads at `0x9000` and enforces one of four active policies:
 
@@ -174,7 +174,7 @@ The sandbox module (`core/sandbox.asm`) loads at `0x9000` and enforces one of fo
 | `POLICY_AUDIT_ONLY` | `0x02` | All payloads execute; violations are logged only |
 | `POLICY_LOCKDOWN` | `0x03` | No execution permitted under any condition |
 
-Pre-execution analysis (v2.1.7) includes:
+Pre-execution analysis (v2.1.8) includes:
 
 - **CPUID detection** — verifies CPU supports CPUID before any feature query.
 - **Opcode scanning** — detects `IN`/`OUT`, `CLI`, `STI`, `HLT`, `WBINVD`, `RDMSR`/`WRMSR` across up to 512 bytes of payload.
@@ -313,7 +313,7 @@ ironshell-x86/
 ├── assets/
 │   ├── ironshell_x86_banner.svg
 │   ├── scheme.png
-│   ├── scheme2.1.7.svg
+│   ├── scheme2.1.8.svg
 │   ├── update_scheme.png
 │   └── readme.txt
 ├── .gitignore
@@ -328,7 +328,7 @@ ironshell-x86/
 
 ## Version History
 
-**v2.1.7** — current
+**v2.1.8** — current
 
 ### Architectural Changes
 

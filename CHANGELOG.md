@@ -4,7 +4,7 @@ all notable changes to ironshell-x86 are documented in this file.
 
 ---
 
-## [2.1.7] - current
+## [2.1.8] - current
 
 this release was mostly about fixing structural issues and hardening the sandbox environment. the old code was getting too big in single files and memory blocks were overlapping. we split everything up to enforce strict boundaries between subsystems.
 
