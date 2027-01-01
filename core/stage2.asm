@@ -1752,7 +1752,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 8], 0x01
 
-    mov     word [payload_count], 9
+    mov     si, str_pl_pci
+    mov     di, payload_names + 9 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 9], 0x01
+
+    mov     word [payload_count], 10
     popa
     pop     es
     ret
@@ -1782,6 +1787,15 @@ edit_count          dw 0
 edit_len            dw 0
 rtc_status          db 0
 rtc_vals            times 7 db 0
+pci_bus             dw 0
+pci_dev             db 0
+pci_func            db 0
+pci_count           dw 0
+pci_base            dd 0
+pci_vendor          dw 0
+pci_device          dw 0
+pci_class           db 0
+pci_subclass        db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -1975,6 +1989,14 @@ str_rtc_hdr         db "[PAYLOAD:CMOS] Reading CMOS real time clock:", 0
 str_rtc_busy        db "  [RTC] update flag timeout, values may be unstable", 0
 str_rtc_date        db "  Date   : ", 0
 str_rtc_time        db "  Time   : ", 0
+str_pci_hdr         db "[PAYLOAD:PCI] Scanning PCI configuration space:", 0
+str_pci_pfx         db "  PCI ", 0
+str_pci_colon       db ":", 0
+str_pci_dot         db ".", 0
+str_pci_space       db " ", 0
+str_pci_class       db " class ", 0
+str_pci_none        db "  [PCI] no devices found", 0
+str_pci_limit       db "  [PCI] device display limit reached", 0
 str_empty           db 0
 str_poke_ok         db "[OK] wrote 0x", 0
 str_poke_at         db " <- 0x", 0
@@ -1998,6 +2020,7 @@ str_pl_cpuinfo      db "CPUINFO    - Full CPUID enumeration", 0
 str_pl_ivtdump      db "IVTDUMP    - IVT vector dump [arg: count]", 0
 str_pl_memmap       db "MEMMAP     - E820 system memory map", 0
 str_pl_cmos         db "CMOS       - CMOS real time clock", 0
+str_pl_pci          db "PCI        - PCI configuration scanner", 0
 
 cmd_run             db "RUN", 0
 cmd_list            db "LIST", 0

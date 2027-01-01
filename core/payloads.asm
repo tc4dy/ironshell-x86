@@ -23,6 +23,8 @@ payload_dispatch:
     je      payload_memmap
     cmp     ax, 8
     je      payload_cmos
+    cmp     ax, 9
+    je      payload_pci
     stc
     ret
 
@@ -705,6 +707,129 @@ payload_cmos:
     mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
 
+    popa
+    clc
+    ret
+
+pci_read32:
+    push    dx
+    mov     dx, 0xCF8
+    out     dx, eax
+    mov     dx, 0xCFC
+    in      eax, dx
+    pop     dx
+    ret
+
+payload_pci:
+    pusha
+    mov     si, str_pci_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     word [pci_count], 0
+    mov     word [pci_bus], 0
+.bus_loop:
+    cmp     word [pci_bus], 16
+    jae     .scan_done
+    mov     byte [pci_dev], 0
+.dev_loop:
+    cmp     byte [pci_dev], 32
+    jae     .next_bus
+    mov     byte [pci_func], 0
+.func_loop:
+    cmp     byte [pci_func], 8
+    jae     .next_dev
+
+    mov     eax, 0x80000000
+    xor     ebx, ebx
+    mov     bx, [pci_bus]
+    shl     ebx, 16
+    or      eax, ebx
+    xor     ebx, ebx
+    mov     bl, [pci_dev]
+    shl     ebx, 11
+    or      eax, ebx
+    xor     ebx, ebx
+    mov     bl, [pci_func]
+    shl     ebx, 8
+    or      eax, ebx
+    mov     [pci_base], eax
+    call    pci_read32
+
+    cmp     ax, 0xFFFF
+    je      .next_func
+    mov     [pci_vendor], ax
+    shr     eax, 16
+    mov     [pci_device], ax
+
+    mov     eax, [pci_base]
+    or      eax, 0x08
+    call    pci_read32
+    mov     ebx, eax
+    shr     ebx, 24
+    mov     [pci_class], bl
+    mov     ebx, eax
+    shr     ebx, 16
+    mov     [pci_subclass], bl
+
+    mov     si, str_pci_pfx
+    call    log_partial
+    mov     al, [pci_bus]
+    call    emit_hex_byte_inline
+    mov     si, str_pci_colon
+    call    log_partial
+    mov     al, [pci_dev]
+    call    emit_hex_byte_inline
+    mov     si, str_pci_dot
+    call    log_partial
+    mov     al, [pci_func]
+    call    emit_hex_byte_inline
+    mov     si, str_pci_space
+    call    log_partial
+    mov     ax, [pci_vendor]
+    call    emit_hex_word
+    mov     si, str_pci_colon
+    call    log_partial
+    mov     ax, [pci_device]
+    call    emit_hex_word
+    mov     si, str_pci_class
+    call    log_partial
+    mov     al, [pci_class]
+    call    emit_hex_byte_inline
+    mov     si, str_pci_colon
+    call    log_partial
+    mov     al, [pci_subclass]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    inc     word [pci_count]
+    cmp     word [pci_count], 24
+    jae     .limit
+
+.next_func:
+    inc     byte [pci_func]
+    jmp     .func_loop
+.next_dev:
+    inc     byte [pci_dev]
+    jmp     .dev_loop
+.next_bus:
+    inc     word [pci_bus]
+    jmp     .bus_loop
+
+.scan_done:
+    cmp     word [pci_count], 0
+    jne     .done
+    mov     si, str_pci_none
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+    jmp     .done
+.limit:
+    mov     si, str_pci_limit
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+.done:
     popa
     clc
     ret
