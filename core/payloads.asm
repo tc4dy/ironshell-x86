@@ -1121,8 +1121,6 @@ payload_smbios:
 .found:
     mov     word [smbios_seg], 0xF000
     mov     [smbios_off], bx
-    pop     es
-
     mov     ax, [smbios_seg]
     mov     es, ax
     mov     bx, [smbios_off]
