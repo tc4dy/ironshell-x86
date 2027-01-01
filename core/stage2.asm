@@ -194,6 +194,7 @@ check_a20:
 shell_loop:
     call    ui_draw_prompt
 .main:
+    mov     [recover_sp], sp
     call    input_readline
     call    dispatch_cmd
     jmp     .main
@@ -449,17 +450,101 @@ cmd_run_payload:
 sandbox_pre:
     push    bp
     mov     bp, sp
+    call    fault_install
     mov     ax, [bp+6]
     push    ax
     mov     ax, [bp+4]
     push    ax
     call    far [sandbox_entry_ptr]
+    jc      .blocked
+    pop     bp
+    ret
+.blocked:
+    pushf
+    call    fault_uninstall
+    popf
     pop     bp
     ret
 
 sandbox_post:
     call    far [cs:sandbox_post_ptr]
+    pushf
+    call    fault_uninstall
+    popf
     ret
+
+sandbox_recover_cmd:
+    call    far [cs:sandbox_recover_ptr]
+    ret
+
+fault_install:
+    pusha
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     si, fault_vectors
+    mov     di, fault_saved
+    mov     cx, 7
+.loop:
+    mov     bl, [si]
+    xor     bh, bh
+    shl     bx, 2
+    mov     ax, [es:bx]
+    mov     [di], ax
+    mov     ax, [es:bx + 2]
+    mov     [di + 2], ax
+    mov     word [es:bx], fault_handler
+    mov     word [es:bx + 2], STAGE2_SEG
+    inc     si
+    add     di, 4
+    loop    .loop
+    pop     es
+    popa
+    ret
+
+fault_uninstall:
+    pusha
+    push    ds
+    push    es
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    xor     ax, ax
+    mov     es, ax
+    mov     si, fault_vectors
+    mov     di, fault_saved
+    mov     cx, 7
+.loop:
+    mov     bl, [si]
+    xor     bh, bh
+    shl     bx, 2
+    mov     ax, [di]
+    mov     [es:bx], ax
+    mov     ax, [di + 2]
+    mov     [es:bx + 2], ax
+    inc     si
+    add     di, 4
+    loop    .loop
+    pop     es
+    pop     ds
+    popa
+    ret
+
+fault_handler:
+    cli
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    xor     ax, ax
+    mov     ss, ax
+    mov     sp, [recover_sp]
+    sti
+    call    sandbox_recover_cmd
+    call    fault_uninstall
+    mov     word [last_error], ERR_FAULT
+    mov     si, str_fault_msg
+    call    log_error_msg
+    call    ui_draw_statusbar
+    jmp     shell_loop
 
 sandbox_set_policy_cmd:
     call    far [cs:sandbox_set_ptr]
@@ -881,6 +966,8 @@ error_to_str:
     je      .filter
     cmp     ax, ERR_E820_FAIL
     je      .e820
+    cmp     ax, ERR_FAULT
+    je      .fault
     mov     si, str_errstr_unknown
     ret
 .none:      mov si, str_errstr_none
@@ -904,6 +991,8 @@ error_to_str:
 .filter:    mov si, str_errstr_filter
     ret
 .e820:      mov si, str_errstr_e820
+    ret
+.fault:     mov si, str_errstr_fault
     ret
 
 cmd_list_payloads:
@@ -1902,6 +1991,9 @@ edit_len            dw 0
 active_theme_num    db 1
 active_filter_num   db 0
 status_buf          times 80 db 0
+recover_sp          dw 0
+fault_saved         times 28 db 0
+fault_vectors       db 0, 1, 3, 4, 5, 6, 7
 rtc_status          db 0
 rtc_vals            times 7 db 0
 pci_bus             dw 0
@@ -1980,6 +2072,7 @@ sandbox_violations_ptr dw SANDBOX_ORG + 18, 0x0000
 sandbox_exec_count_ptr dw SANDBOX_ORG + 21, 0x0000
 sandbox_log_count_ptr  dw SANDBOX_ORG + 24, 0x0000
 sandbox_log_entry_ptr  dw SANDBOX_ORG + 27, 0x0000
+sandbox_recover_ptr    dw SANDBOX_ORG + 30, 0x0000
 shellcode_ptr       dw SHELLCODE_BASE, 0x0000
 disasm_ptr          dw 0x0000, DISASM_SEG
 theme_set_ptr       dw THEME_ORG + 0, 0x0000
@@ -2090,6 +2183,8 @@ str_errstr_theme    db "Invalid theme index (1-5)", 0
 str_errstr_filter   db "Invalid filter index (0-5)", 0
 str_errstr_e820     db "E820 memory map query failed", 0
 str_errstr_unknown  db "Unknown error", 0
+str_errstr_fault    db "CPU exception during payload execution", 0
+str_fault_msg       db "[ERR] CPU exception in payload, execution aborted.", 0
 str_msgbox_hdr      db "[PAYLOAD:MSGBOX] Writing probe stub to 0xA000...", 0
 str_injected        db "  Shellcode written. Jumping to 0xA000...", 0
 str_returned        db "  Returned cleanly. Registers intact.", 0

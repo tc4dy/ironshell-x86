@@ -202,6 +202,7 @@ Pre-execution analysis (v2.1.8) includes:
 - **Opcode scanning** — decodes instructions with the 16-bit disassembler module and detects `IN`/`OUT`, `CLI`, `STI`, `HLT`, `WBINVD`, `RDMSR`/`WRMSR` across up to 512 bytes of payload. I/O access is recorded as a sandbox violation; privileged opcodes are hard blocked.
 - **Hard blocks** — payloads containing `HLT` or privileged prefixes (`0x0F 0x01`, `0x0F 0x05`–`0x0F 0x0B`, `0x0F 0x20`, `0x0F 0x22`, `0x0F 0x30`, `0x0F 0x32`–`0x0F 0x35`) are blocked regardless of policy (system freeze risk).
 - **IVT snapshot + auto-restore** — all 256 IVT entries are snapshotted before execution. Vector modifications are auto-restored with `CLI`/`STI` interrupt protection to prevent race conditions.
+- **Exception Recovery** — CPU exception vectors 0, 1, 3, 4, 5, 6 and 7 are temporarily redirected to a recovery handler while payload code runs. Divide errors, invalid opcodes and similar faults abort the payload, restore sandbox state and return to the shell.
 - **Register integrity** — verifies `SS`, `DS`, `ES`, and `SP` state post-execution; violations increment the policy score penalty.
 - **Bounds check** — confirms payload dispatch address is within `0xA000–0xAFFF`.
 - **Policy scoring** — a 0–100 score tracks cumulative violation weight across the session.

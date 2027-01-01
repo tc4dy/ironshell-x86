@@ -16,6 +16,7 @@ sandbox_api_get_violations: jmp strict near sandbox_get_violations
 sandbox_api_get_exec_count: jmp strict near sandbox_get_exec_count
 sandbox_api_get_log_count:  jmp strict near sandbox_get_log_count
 sandbox_api_get_log_entry:  jmp strict near sandbox_get_log_entry
+sandbox_api_recover:        jmp strict near sandbox_recover
 
 sandbox_entry:
     push    bp
@@ -180,6 +181,23 @@ sandbox_get_log_entry:
 .fail:
     stc
 .done:
+    pop     ds
+    popa
+    retf
+
+sandbox_recover:
+    pusha
+    push    ds
+    push    es
+    xor     ax, ax
+    mov     ds, ax
+    mov     es, ax
+    call    sb_call_ivt_diff
+    mov     si, msg_cpu_fault
+    call    sb_log_violation
+    inc     word [violation_count]
+    call    sb_update_score
+    pop     es
     pop     ds
     popa
     retf
@@ -545,6 +563,7 @@ msg_oob             db "Payload address outside permitted region", 0
 msg_bad_opcode      db "Privileged opcode detected in payload scan", 0
 msg_io_opcode       db "I/O port access detected in payload scan", 0
 msg_audit_danger    db "[AUDIT] dangerous payload allowed by policy", 0
+msg_cpu_fault       db "CPU exception during payload execution", 0
 msg_ivt_restored    db "IVT modified, auto-restored to snapshot", 0
 msg_ds_changed      db "Data segment register modified by payload", 0
 msg_es_changed      db "Extra segment register modified by payload", 0

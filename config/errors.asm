@@ -17,5 +17,6 @@ ERR_STAGE2_TOO_BIG      equ 0x0C
 ERR_SANDBOX_TOO_BIG     equ 0x0D
 ERR_THEME_TOO_BIG       equ 0x0E
 ERR_FILTER_TOO_BIG      equ 0x0F
+ERR_FAULT               equ 0x10
 
 %endif

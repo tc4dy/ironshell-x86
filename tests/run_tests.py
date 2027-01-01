@@ -171,6 +171,12 @@ def run_tests():
         out = machine.send("raw")
         out = machine.send("sandbox log")
         check("I/O port access" in out, out)
+        machine.send("loadhex a000 31c9f7f1cb")
+        out = machine.send("raw")
+        check("CPU exception in payload" in out, out)
+        out = machine.send("errors")
+        check("CPU exception during payload execution" in out, out)
+        machine.send("sandbox reset")
         machine.send("fill a000 00 512")
 
         out = machine.send("sandbox policy 1")
