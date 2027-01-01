@@ -12,6 +12,7 @@ STAGE2   := stage2.bin
 SANDBOX  := sandbox.bin
 THEME    := theme.bin
 FILTER   := filter.bin
+DISASM   := disasm.bin
 
 STAGE1_SECTOR   := 0
 LOADER_SECTOR   := 1
@@ -19,6 +20,7 @@ STAGE2_SECTOR   := 5
 SANDBOX_SECTOR  := 69
 THEME_SECTOR    := 85
 FILTER_SECTOR   := 87
+DISASM_SECTOR   := 89
 
 NASMFLAGS := -f bin
 
@@ -32,7 +34,7 @@ check:
 	@command -v $(NDISASM) >/dev/null 2>&1 || { printf '  [ERR] ndisasm not found. It is bundled with nasm.\n'; exit 1; }
 	@printf '  [OK]    All tools present.\n'
 
-$(IMAGE): $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER)
+$(IMAGE): $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM)
 	@printf '  [IMG]   Creating blank disk image (%d sectors, %d KB)...\n' $(SECTORS) $$(( $(SECTORS) / 2 ))
 	@$(DD) if=/dev/zero of=$(IMAGE) bs=512 count=$(SECTORS) status=none
 	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(STAGE1)" $(STAGE1_SECTOR)
@@ -47,6 +49,8 @@ $(IMAGE): $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER)
 	@$(DD) if=$(THEME) of=$(IMAGE) bs=512 seek=$(THEME_SECTOR) conv=notrunc status=none
 	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(FILTER)" $(FILTER_SECTOR)
 	@$(DD) if=$(FILTER) of=$(IMAGE) bs=512 seek=$(FILTER_SECTOR) conv=notrunc status=none
+	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(DISASM)" $(DISASM_SECTOR)
+	@$(DD) if=$(DISASM) of=$(IMAGE) bs=512 seek=$(DISASM_SECTOR) conv=notrunc status=none
 	@printf '  [OK]    Disk image ready: %s\n' "$(IMAGE)"
 
 $(STAGE1): boot/stage1.asm config/memory.asm config/errors.asm
@@ -109,6 +113,16 @@ $(FILTER): lib/filter.asm config/memory.asm
 	fi; \
 	printf '  [OK]    %s (%d bytes, %d sector)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
 
+$(DISASM): lib/disasm.asm config/memory.asm
+	@printf '  [ASM]   %s\n' "$<"
+	@$(NASM) $(NASMFLAGS) -o $@ $<
+	@SIZE=$$(wc -c < $@); \
+	if [ $$SIZE -gt 12288 ]; then \
+		printf '  [ERR]   %s exceeds 12288 bytes (got %d)\n' "$@" $$SIZE; \
+		rm -f $@; exit 1; \
+	fi; \
+	printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
+
 run: $(IMAGE)
 	@printf '  [RUN]   Booting in QEMU (curses mode)...\n'
 	@printf '          Exit with Ctrl+A, X\n'
@@ -123,7 +137,7 @@ debug: $(IMAGE)
 	@printf '          gdb -ex "target remote :1234" -ex "set architecture i8086"\n'
 	@$(QEMU) -drive format=raw,file=$(IMAGE) -m 4M -cpu pentium -no-reboot -display curses -s -S
 
-disasm: $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER)
+disasm: $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM)
 	@printf '\n=== STAGE1 (0x7C00) ===\n'
 	@$(NDISASM) -b 16 -o 0x7C00 $(STAGE1)
 	@printf '\n=== LOADER (0x7E00) ===\n'
@@ -136,9 +150,11 @@ disasm: $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER)
 	@$(NDISASM) -b 16 -o 0xB000 $(THEME)
 	@printf '\n=== FILTER (0xC000) ===\n'
 	@$(NDISASM) -b 16 -o 0xC000 $(FILTER)
+	@printf '\n=== DISASM (0x20000) ===\n'
+	@$(NDISASM) -b 16 -o 0x20000 $(DISASM)
 
 clean:
-	@rm -f $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(IMAGE)
+	@rm -f $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) $(IMAGE)
 	@printf '  [OK]    Clean complete.\n'
 
 .PHONY: all check run run-sdl debug disasm clean

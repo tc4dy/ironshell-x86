@@ -253,6 +253,10 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .loadhex
 
+    mov     di, cmd_disasm
+    call    strcmp_pfx
+    jz      .disasm
+
     mov     di, cmd_themes
     call    strcmp_ci
     jz      .themes
@@ -296,6 +300,8 @@ dispatch_cmd:
 .fill:      call command_fill
             jmp .done
 .loadhex:   call command_loadhex
+            jmp .done
+.disasm:    call command_disasm
             jmp .done
 .themes:    call cmd_list_themes
             jmp .done
@@ -1039,6 +1045,8 @@ cmd_show_help:
     call    log_colored
     mov     si, str_help_write
     call    log_colored
+    mov     si, str_help_disasm
+    call    log_colored
     call    log_separator
     popa
     ret
@@ -1141,6 +1149,63 @@ cmd_hexdump:
     call    log_error_msg
     popa
     stc
+    ret
+
+command_disasm:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .bad
+    mov     [edit_addr], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    mov     word [edit_count], 8
+    cmp     byte [si], 0
+    je      .start
+    call    parse_decimal_si
+    jc      .bad
+    test    ax, ax
+    jz      .bad
+    cmp     ax, 32
+    ja      .bad
+    mov     [edit_count], ax
+.start:
+    xor     bp, bp
+.loop:
+    cmp     bp, [edit_count]
+    jae     .done
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, disasm_buf
+    mov     ax, [edit_addr]
+    call    far [cs:disasm_ptr]
+    test    ax, ax
+    jz      .done
+    mov     [edit_len], ax
+    mov     si, str_disasm_pfx
+    call    log_partial
+    mov     ax, [edit_addr]
+    call    emit_hex_word
+    mov     si, str_colon
+    call    log_partial
+    mov     si, disasm_buf
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     ax, [edit_addr]
+    add     ax, [edit_len]
+    mov     [edit_addr], ax
+    inc     bp
+    jmp     .loop
+.done:
+    popa
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ADDR
+    mov     si, str_err_disasm
+    call    log_error_msg
+    popa
     ret
 
 command_poke:
@@ -1696,6 +1761,7 @@ ivt_dump_count      dw 16
 edit_addr           dw 0
 edit_value          dw 0
 edit_count          dw 0
+edit_len            dw 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -1709,6 +1775,7 @@ payload_names       times MAX_PAYLOADS * PAYLOAD_NAME_LEN db 0
 payload_args        times MAX_PAYLOADS * PAYLOAD_ARG_LEN db 0
 payload_flags       times MAX_PAYLOADS db 0
 sandbox_log_entry_buf times LOG_ENTRY_SIZE db 0
+disasm_buf          times 64 db 0
 
 th_normal           db COL_DEFAULT
 th_bright           db COL_BRIGHT
@@ -1732,6 +1799,7 @@ sandbox_exec_count_ptr dw SANDBOX_ORG + 21, 0x0000
 sandbox_log_count_ptr  dw SANDBOX_ORG + 24, 0x0000
 sandbox_log_entry_ptr  dw SANDBOX_ORG + 27, 0x0000
 shellcode_ptr       dw SHELLCODE_BASE, 0x0000
+disasm_ptr          dw 0x0000, DISASM_SEG
 theme_set_ptr       dw THEME_ORG + 0, 0x0000
 theme_copy_ptr      dw THEME_ORG + 42, 0x0000
 filter_set_ptr      dw FILTER_ORG + 0, 0x0000
@@ -1782,6 +1850,7 @@ str_help_filter     db "  filter <0-5>     Filter log by color", 0
 str_help_filters    db "  filters          List all available log filters", 0
 str_help_errors     db "  errors           Show last error and description", 0
 str_help_write      db "  poke fill loadhex  Edit memory", 0
+str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_sel_ok          db "[OK] Payload selection updated.", 0
 str_err_bad_idx     db "[ERR] Invalid index. Provide a decimal number.", 0
 str_err_oob         db "[ERR] Index out of range.", 0
@@ -1890,6 +1959,8 @@ str_load_at         db " bytes at 0x", 0
 str_err_poke        db "[ERR] Use: poke <hexaddr> <hexbyte>", 0
 str_err_fill        db "[ERR] Use: fill <hexaddr> <hexbyte> <count>", 0
 str_err_loadhex     db "[ERR] Use: loadhex <hexaddr> <hexbytes>", 0
+str_err_disasm      db "[ERR] Use: disasm <hexaddr> [count]", 0
+str_disasm_pfx      db "  0x", 0
 
 str_pl_msgbox       db "MSGBOX     - Segment register probe", 0
 str_pl_memwalk      db "MEMWALK    - BDA memory region walker", 0
@@ -1916,6 +1987,7 @@ cmd_errors          db "ERRORS", 0
 cmd_poke            db "POKE", 0
 cmd_fill            db "FILL", 0
 cmd_loadhex         db "LOADHEX", 0
+cmd_disasm          db "DISASM", 0
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0
 sub_reset           db "RESET", 0

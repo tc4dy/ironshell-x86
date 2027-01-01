@@ -74,6 +74,16 @@ loader_start:
     call    disk_load
     jc      fatal_disk
 
+    mov     si, msg_load_disasm
+    mov     bl, COL_OK
+    call    status_writeln
+    mov     ax, DISASM_SEG
+    mov     bx, DISASM_OFF
+    mov     cx, DISASM_SECTORS
+    mov     dx, DISASM_LBA
+    call    disk_load
+    jc      fatal_disk
+
     mov     si, msg_launch
     mov     bl, COL_HEADER
     call    status_writeln
@@ -246,6 +256,7 @@ msg_load_stage2   db "[*] Loading execution engine (stage2)...", 0
 msg_load_sandbox  db "[*] Loading sandbox protection layer...", 0
 msg_load_theme    db "[*] Loading theme engine...", 0
 msg_load_filter   db "[*] Loading log filter module...", 0
+msg_load_disasm   db "[*] Loading disassembler module...", 0
 msg_launch        db "[+] All modules verified. Transferring control...", 0
 msg_disk_err      db "[!] FATAL: Disk read failure. Sector unreadable.", 0
 msg_halt          db "    System halted. Press RESET to restart.", 0

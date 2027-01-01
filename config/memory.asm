@@ -43,6 +43,13 @@ FILTER_LBA              equ 87
 FILTER_SECTORS          equ 2
 FILTER_MAX_BYTES        equ 1024
 
+DISASM_ORG              equ 0x20000
+DISASM_SEG              equ 0x2000
+DISASM_OFF              equ 0x0000
+DISASM_LBA              equ 89
+DISASM_SECTORS          equ 24
+DISASM_MAX_BYTES        equ 12288
+
 IVT_BASE                equ 0x0000
 IVT_ENTRY_COUNT         equ 256
 IVT_ENTRY_SIZE          equ 4

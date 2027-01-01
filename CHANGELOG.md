@@ -15,6 +15,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - poke fill and loadhex commands write bytes into physical memory
 - sandbox stats and log commands expose counters and recorded violations
 - sandbox scan now records io port access and blocks more privileged opcodes
+- added a 16 bit disassembler module and the disasm shell command
 - ivt snapshot and restore preserve the caller interrupt flag state
 
 ## [2.1.8] - current

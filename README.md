@@ -19,6 +19,7 @@
 - [+] **Modular Directory Structure** — Code is strictly separated into `boot/`, `config/`, `core/`, `lib/`, and `ui/` for maintainability and isolated testing.
 - [+] **TUI Shell** — Full interactive terminal UI with a dual-panel VGA layout, command history (↑↓), page scroll (PgUp/PgDn), and a live execution log.
 - [+] **8 Injectable Payloads** — MSGBOX, MEMWALK, PORTPROBE, STACKSMASH, NXPROBE, CPUINFO, IVTDUMP, MEMMAP.
+- [+] **16-bit Disassembler** — Standalone module at `0x20000` with the `disasm <hex> [count]` shell command.
 - [+] **Sandbox v2.1.8** — 4 enforcement policies, dynamic opcode scanning up to 512 bytes, `CLI`/`STI` protected IVT snapshot & auto-restore, and register integrity checks (SS, DS, ES, SP).
 - [+] **Theme Engine** — 5 color themes (COLOR, MONO, HACKER, RETRO, STEALTH) loaded as a standalone module at `0xB000`, accessed via a stable API jump table.
 - [+] **Log Filter System** — 6 filter modes (ALL, INFO, WARN, ERROR, SUCCESS, ACCENT) loaded as a standalone module at `0xC000`.
@@ -92,6 +93,7 @@ Once booted in QEMU, the interactive shell accepts:
 | `poke <hex> <byte>` | Write one hex byte to a memory address |
 | `fill <hex> <byte> <count>` | Fill memory with one byte for count bytes |
 | `loadhex <hex> <bytes>` | Write hex byte string to memory |
+| `disasm <hex> [count]` | Disassemble instructions at an address |
 | `info` | Display system memory layout and load addresses |
 | `clear` | Clear the execution log panel |
 | `theme <1-5>` | Apply a color theme |
@@ -209,6 +211,7 @@ Every payload is pre-scanned by `sandbox_entry` before dispatch and post-audited
 0x0B800 – 0x0BFFF  VGA Text Memory     (80×25, mode 0x03)
 0x0C000 – 0x0C3FF  lib/filter.asm      Log filter module (1024 bytes)
 0x10000 – 0x17FFF  core/stage2.asm     Execution engine + TUI (32768 bytes)
+0x20000 – 0x22FFF  lib/disasm.asm      Disassembler module (12288 bytes)
 ```
 
 > **Note:** `stage2.asm` is relocated to `0x10000` (Segment `0x1000`) to resolve memory overlaps with the sandbox and UI modules, leaving a clean 32KB workspace.
@@ -307,6 +310,7 @@ ironshell-x86/
 │   ├── stage2.asm          # Main execution engine
 │   └── sysinfo.asm         # CPUID, A20, E820 checks
 ├── lib/
+│   ├── disasm.asm          # 16-bit instruction disassembler
 │   ├── disk.asm            # LBA disk I/O wrapper
 │   ├── filter.asm          # Log filter engine
 │   ├── math.asm            # Hex/Decimal conversion
