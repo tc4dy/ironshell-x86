@@ -1133,6 +1133,8 @@ cmd_show_info:
     call    log_colored
     mov     si, str_info_6
     call    log_colored
+    mov     si, str_info_7
+    call    log_colored
     call    log_separator
     popa
     ret
@@ -2119,6 +2121,7 @@ str_info_3          db "  Sandbox : 0x9000  (protection layer, 16 sectors)", 0
 str_info_4          db "  Payload : 0xA000  (runtime injection target)", 0
 str_info_5          db "  Theme   : 0xB000  (theme engine, 2 sectors)", 0
 str_info_6          db "  Filter  : 0xC000  (log filter, 2 sectors)", 0
+str_info_7          db "  Disasm  : 0x2000  (disassembler, 24 sectors)", 0
 str_help_hdr        db "[HELP] Command Reference:", 0
 str_help_run        db "  run              Run selected payload via sandbox", 0
 str_help_list       db "  list             List all available payload modules", 0

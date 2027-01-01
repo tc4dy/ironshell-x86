@@ -350,7 +350,7 @@ ui_vga_puts:
     ret
 
 str_title           db "  SX-SANDBOX  >>  SHELLCODE EXECUTION & ANALYSIS ENVIRONMENT", 0
-str_build           db "BUILD 2.1.8", 0
+str_build           db "BUILD 2.1.9", 0
 str_subtitle        db "Arch: x86-16  |  Mode: Real  |  BIOS: Legacy INT  |  Target: 0xA000", 0
 str_panel_payloads  db "PAYLOADS", 0
 str_panel_log       db "EXECUTION LOG", 0

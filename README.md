@@ -7,8 +7,8 @@
 [![Architecture](https://img.shields.io/badge/arch-x86%2016--bit-556B2F?style=flat-square)](#)
 [![Language](https://img.shields.io/badge/language-NASM%20Assembly-7CFC00?style=flat-square)](#)
 [![Mode](https://img.shields.io/badge/mode-Ring%200%20%2F%20Real%20Mode-2E8B57?style=flat-square)](#)
-[![Sandbox](https://img.shields.io/badge/sandbox-4%20policy%20levels-ADFF2F?style=flat-square)](#)
-[![Payloads](https://img.shields.io/badge/payloads-8%20injectable%20modules-006400?style=flat-square)](#)
+[![Sandbox](https://img.shields.io/badge/sandbox-v2.1.9-ADFF2F?style=flat-square)](#)
+[![Payloads](https://img.shields.io/badge/payloads-15%20injectable%20modules-006400?style=flat-square)](#)
 [![Boot](https://img.shields.io/badge/boot-MBR%20%2B%202--Stage%20Loader-00FF7F?style=flat-square)](#)
 
 ---
@@ -18,21 +18,23 @@
 - [+] **2-Stage Bootloader** — Stage 1 MBR loads the loader via LBA Extended Read (`AH=42h`) with a 3-attempt retry mechanism. Stage 2 loads the core engine, sandbox, theme, filter and disassembler modules from disk and verifies their checksums before jumping.
 - [+] **Modular Directory Structure** — Code is strictly separated into `boot/`, `config/`, `core/`, `lib/`, and `ui/` for maintainability and isolated testing.
 - [+] **TUI Shell** — Full interactive terminal UI with a dual-panel VGA layout, command history (↑↓), page scroll (PgUp/PgDn), and a live execution log.
-- [+] **8 Injectable Payloads** — MSGBOX, MEMWALK, PORTPROBE, STACKSMASH, NXPROBE, CPUINFO, IVTDUMP, MEMMAP.
+- [+] **15 Injectable Payloads** — MSGBOX, MEMWALK, PORTPROBE, STACKSMASH, NXPROBE, CPUINFO, IVTDUMP, MEMMAP, CMOS, PCI, ATA, A20, SMBIOS, ACPI, PIC/PIT.
 - [+] **16-bit Disassembler** — Standalone module at `0x20000` with the `disasm <hex> [count]` shell command.
-- [+] **Sandbox v2.1.8** — 4 enforcement policies, dynamic opcode scanning up to 512 bytes, `CLI`/`STI` protected IVT snapshot & auto-restore, and register integrity checks (SS, DS, ES, SP).
+- [+] **FAT12 Filesystem** — The disk image is a FAT12 volume with `ls`, `cat`, `load` and `save` shell commands.
+- [+] **Analysis Tools** — Memory write commands (`poke`, `fill`, `loadhex`), raw shellcode execution (`raw`) and a serial integration test suite (`make test`).
+- [+] **Sandbox v2.1.9** — 4 enforcement policies, instruction aware opcode scanning up to 512 bytes, CPU exception recovery, protected IVT snapshot and restore, and register integrity checks (SS, DS, ES, SP).
 - [+] **Theme Engine** — 5 color themes (COLOR, MONO, HACKER, RETRO, STEALTH) loaded as a standalone module at `0xB000`, accessed via a stable API jump table.
 - [+] **Log Filter System** — 6 filter modes (ALL, INFO, WARN, ERROR, SUCCESS, ACCENT) loaded as a standalone module at `0xC000`.
 - [+] **Hardware Analysis** — CPUID vendor/brand/feature detection, A20 gate test, E820 memory map, conventional memory sizing.
 - [+] **Serial Debugging** — Integrated COM1 input and output for headless debugging via QEMU's `-serial stdio` flag. The shell accepts commands from COM1.
 - [+] **Error Tracking** — Typed error codes with descriptions, accessible via the `errors` command.
-- [+] **Clean Build System** — NASM + QEMU Makefile with GDB debug stub, ndisasm disassembly, and hard binary size validation for all 6 modules.
+- [+] **Clean Build System** — NASM + QEMU Makefile with GDB debug stub, ndisasm disassembly, checksum manifest generation and hard binary size validation for all modules.
 
 ---
 
 ## Schematic of the Working and Execution Logic
 
-![Scheme](/assets/scheme2.1.8.svg)
+![Scheme](/assets/scheme2.1.9.svg)
 
 ---
 
@@ -186,7 +188,7 @@ The filter engine loads as a standalone module at **0xC000**. Filtering is appli
 
 ---
 
-## [#] Sandbox v2.1.8
+## [#] Sandbox v2.1.9
 
 The sandbox module (`core/sandbox.asm`) loads at `0x9000` and enforces one of four active policies:
 
@@ -197,7 +199,7 @@ The sandbox module (`core/sandbox.asm`) loads at `0x9000` and enforces one of fo
 | `POLICY_AUDIT_ONLY` | `0x02` | All payloads execute; violations are logged only |
 | `POLICY_LOCKDOWN` | `0x03` | No execution permitted under any condition |
 
-Pre-execution analysis (v2.1.8) includes:
+Pre-execution analysis (v2.1.9) includes:
 
 - **CPUID detection** — verifies CPU supports CPUID before any feature query.
 - **Opcode scanning** — decodes instructions with the 16-bit disassembler module and detects `IN`/`OUT`, `CLI`, `STI`, `HLT`, `WBINVD`, `RDMSR`/`WRMSR` across up to 512 bytes of payload. I/O access is recorded as a sandbox violation; privileged opcodes are hard blocked.
@@ -226,6 +228,12 @@ Every payload is pre-scanned by `sandbox_entry` before dispatch and post-audited
 0x0C000 – 0x0C3FF  lib/filter.asm      Log filter module (1024 bytes)
 0x10000 – 0x1FFFF  core/stage2.asm     Execution engine + TUI (65536 bytes)
 0x20000 – 0x22FFF  lib/disasm.asm      Disassembler module (12288 bytes)
+
+FAT12 disk layout:
+  sectors 0-176    reserved for BPB, stage1, loader and system modules
+  sectors 177-194  FAT1 and FAT2
+  sectors 195-208  root directory
+  sectors 209-2879 data clusters
 ```
 
 > **Note:** `stage2.asm` is relocated to `0x10000` (Segment `0x1000`) to resolve memory overlaps with the sandbox and UI modules, leaving a clean 64KB workspace.
@@ -326,6 +334,7 @@ ironshell-x86/
 ├── lib/
 │   ├── disasm.asm          # 16-bit instruction disassembler
 │   ├── disk.asm            # LBA disk I/O wrapper
+│   ├── fat.asm             # FAT12 filesystem read and write helpers
 │   ├── filter.asm          # Log filter engine
 │   ├── math.asm            # Hex/Decimal conversion
 │   ├── serial.asm          # COM1 serial output
@@ -339,7 +348,7 @@ ironshell-x86/
 ├── assets/
 │   ├── ironshell_x86_banner.svg
 │   ├── scheme.png
-│   ├── scheme2.1.8.svg
+│   ├── scheme2.1.9.svg
 │   ├── update_scheme.png
 │   └── readme.txt
 ├── .gitignore
@@ -354,7 +363,18 @@ ironshell-x86/
 
 ## Version History
 
-**v2.1.8** — current
+**v2.1.9** — current
+
+### Added
+
+- Added sandbox policy, score, stats, log and reset subcommands plus a live status bar.
+- Added serial command input, prompt mirroring, bounded transmit waits and a QEMU integration test suite.
+- Added `poke`, `fill`, `loadhex`, `disasm` and `raw` shell commands with a standalone 16-bit disassembler module.
+- Added CMOS, PCI, ATA, A20, SMBIOS, ACPI and PIC/PIT payloads.
+- Added FAT12 filesystem support with `ls`, `cat`, `load` and `save`.
+- Added CPU exception recovery, loader A20 setup and module checksum verification.
+
+**v2.1.8** — previous
 
 ### Architectural Changes
 

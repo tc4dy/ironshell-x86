@@ -4,7 +4,7 @@ all notable changes to ironshell-x86 are documented in this file.
 
 ---
 
-## [unreleased]
+## [2.1.9] - current
 
 ### added
 
@@ -43,7 +43,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - expanded the stage2 load region to 64k and moved following modules to new lba sectors
 - ivt snapshot and restore preserve the caller interrupt flag state
 
-## [2.1.8] - current
+## [2.1.8] - previous
 
 this release was mostly about fixing structural issues and hardening the sandbox environment. the old code was getting too big in single files and memory blocks were overlapping. we split everything up to enforce strict boundaries between subsystems.
 
