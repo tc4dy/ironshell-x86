@@ -213,11 +213,11 @@ Every payload is pre-scanned by `sandbox_entry` before dispatch and post-audited
 0x0B000 – 0x0B3FF  lib/theme.asm       Theme engine (1024 bytes)
 0x0B800 – 0x0BFFF  VGA Text Memory     (80×25, mode 0x03)
 0x0C000 – 0x0C3FF  lib/filter.asm      Log filter module (1024 bytes)
-0x10000 – 0x17FFF  core/stage2.asm     Execution engine + TUI (32768 bytes)
+0x10000 – 0x1FFFF  core/stage2.asm     Execution engine + TUI (65536 bytes)
 0x20000 – 0x22FFF  lib/disasm.asm      Disassembler module (12288 bytes)
 ```
 
-> **Note:** `stage2.asm` is relocated to `0x10000` (Segment `0x1000`) to resolve memory overlaps with the sandbox and UI modules, leaving a clean 32KB workspace.
+> **Note:** `stage2.asm` is relocated to `0x10000` (Segment `0x1000`) to resolve memory overlaps with the sandbox and UI modules, leaving a clean 64KB workspace.
 
 ---
 

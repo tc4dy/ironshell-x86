@@ -19,6 +19,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - added a cmos payload that reads and prints the real time clock
 - added a pci payload that scans configuration space and lists devices
 - added an ata payload that reads model serial and lba fields with identify
+- expanded the stage2 load region to 64k and moved following modules to new lba sectors
 - ivt snapshot and restore preserve the caller interrupt flag state
 
 ## [2.1.8] - current

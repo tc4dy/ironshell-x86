@@ -17,10 +17,10 @@ DISASM   := disasm.bin
 STAGE1_SECTOR   := 0
 LOADER_SECTOR   := 1
 STAGE2_SECTOR   := 5
-SANDBOX_SECTOR  := 69
-THEME_SECTOR    := 85
-FILTER_SECTOR   := 87
-DISASM_SECTOR   := 89
+SANDBOX_SECTOR  := 133
+THEME_SECTOR    := 149
+FILTER_SECTOR   := 151
+DISASM_SECTOR   := 153
 
 NASMFLAGS := -f bin
 
@@ -77,8 +77,8 @@ $(STAGE2): core/stage2.asm config/memory.asm config/errors.asm config/policies.a
 	@printf '  [ASM]   %s\n' "$<"
 	@$(NASM) $(NASMFLAGS) -o $@ $<
 	@SIZE=$$(wc -c < $@); \
-	if [ $$SIZE -gt 32768 ]; then \
-		printf '  [ERR]   %s exceeds 32768 bytes (got %d)\n' "$@" $$SIZE; \
+	if [ $$SIZE -gt 65536 ]; then \
+		printf '  [ERR]   %s exceeds 65536 bytes (got %d)\n' "$@" $$SIZE; \
 		rm -f $@; exit 1; \
 	fi; \
 	printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))

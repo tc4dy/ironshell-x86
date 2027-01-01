@@ -16,13 +16,13 @@ STAGE2_ORG              equ 0x10000
 STAGE2_SEG              equ 0x1000
 STAGE2_OFF              equ 0x0000
 STAGE2_LBA              equ 5
-STAGE2_SECTORS          equ 64
-STAGE2_MAX_BYTES        equ 32768
+STAGE2_SECTORS          equ 128
+STAGE2_MAX_BYTES        equ 65536
 
 SANDBOX_ORG             equ 0x9000
 SANDBOX_SEG             equ 0x0000
 SANDBOX_OFF             equ 0x9000
-SANDBOX_LBA             equ 69
+SANDBOX_LBA             equ 133
 SANDBOX_SECTORS         equ 16
 SANDBOX_MAX_BYTES       equ 4096
 
@@ -32,21 +32,21 @@ SHELLCODE_LIMIT         equ 0xAFFF
 THEME_ORG               equ 0xB000
 THEME_SEG               equ 0x0000
 THEME_OFF               equ 0xB000
-THEME_LBA               equ 85
+THEME_LBA               equ 149
 THEME_SECTORS           equ 2
 THEME_MAX_BYTES         equ 1024
 
 FILTER_ORG              equ 0xC000
 FILTER_SEG              equ 0x0000
 FILTER_OFF              equ 0xC000
-FILTER_LBA              equ 87
+FILTER_LBA              equ 151
 FILTER_SECTORS          equ 2
 FILTER_MAX_BYTES        equ 1024
 
 DISASM_ORG              equ 0x20000
 DISASM_SEG              equ 0x2000
 DISASM_OFF              equ 0x0000
-DISASM_LBA              equ 89
+DISASM_LBA              equ 153
 DISASM_SECTORS          equ 24
 DISASM_MAX_BYTES        equ 12288
 
