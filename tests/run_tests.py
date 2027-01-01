@@ -252,6 +252,11 @@ def run_tests():
         out = machine.send("cat missing.txt")
         check("File not found" in out, out)
 
+        out = machine.send("load ret.bin")
+        check("loaded 4 bytes from RET.BIN" in out, out)
+        out = machine.send("disasm a000 2")
+        check("mov ax, 0x1234" in out and "retf" in out, out)
+
         results.append("all serial test cases passed")
     finally:
         machine.close()

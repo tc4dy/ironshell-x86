@@ -462,6 +462,166 @@ fat_cmd_cat:
     popa
     ret
 
+fat_format_short:
+    pusha
+    mov     di, fat_dispbuf
+    mov     cx, 8
+.copy_base:
+    lodsb
+    mov     [di], al
+    inc     di
+    loop    .copy_base
+.trim_base:
+    cmp     di, fat_dispbuf
+    je      .base_done
+    cmp     byte [di - 1], ' '
+    jne     .base_done
+    dec     di
+    jmp     .trim_base
+.base_done:
+    mov     al, [si]
+    cmp     al, ' '
+    jne     .ext_yes
+    mov     al, [si + 1]
+    cmp     al, ' '
+    jne     .ext_yes
+    mov     al, [si + 2]
+    cmp     al, ' '
+    je      .finish
+.ext_yes:
+    mov     byte [di], '.'
+    inc     di
+    mov     cx, 3
+.copy_ext:
+    lodsb
+    mov     [di], al
+    inc     di
+    loop    .copy_ext
+.trim_ext:
+    cmp     byte [di - 1], ' '
+    jne     .finish
+    dec     di
+    jmp     .trim_ext
+.finish:
+    mov     byte [di], 0
+    popa
+    ret
+
+fat_cmd_load:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    fat_parse_input_name
+    call    fat_find_entry
+    jc      .notfound
+    test    byte [fat_found_attr], 0x10
+    jnz     .isdir
+    cmp     word [fat_found_size + 2], 0
+    jne     .toolarge
+    mov     ax, [fat_found_size]
+    test    ax, ax
+    jz      .empty
+    cmp     ax, 4096
+    ja      .toolarge
+    mov     [fat_remain], ax
+    mov     [fat_load_total], ax
+    mov     word [fat_guard], 0
+    mov     ax, [fat_found_cluster]
+    mov     [fat_cluster], ax
+
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     di, SHELLCODE_BASE
+    mov     cx, 4096
+    mov     al, 0
+    cld
+    rep     stosb
+
+    mov     di, SHELLCODE_BASE
+.loop:
+    cmp     word [fat_remain], 0
+    je      .loaded
+    cmp     word [fat_guard], 128
+    jae     .loaded
+    mov     ax, [fat_cluster]
+    cmp     ax, 2
+    jb      .loaded
+    cmp     ax, 0xFF8
+    jae     .loaded
+    call    fat_cluster_lba
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .readerr_es
+    mov     cx, [fat_remain]
+    cmp     cx, 512
+    jbe     .copy_bytes
+    mov     cx, 512
+.copy_bytes:
+    mov     si, fat_buf
+    mov     ax, cx
+    sub     [fat_remain], ax
+    cld
+    rep     movsb
+    cmp     word [fat_remain], 0
+    je      .loaded
+    inc     word [fat_guard]
+    mov     ax, [fat_cluster]
+    call    fat_next_cluster
+    jc      .loaded
+    mov     [fat_cluster], ax
+    jmp     .loop
+.loaded:
+    pop     es
+    mov     si, str_fat_load_ok
+    call    log_partial
+    mov     ax, [fat_load_total]
+    call    log_decimal
+    mov     si, str_fat_load_at
+    call    log_partial
+    mov     si, fat_namebuf
+    call    fat_format_short
+    mov     si, fat_dispbuf
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.readerr_es:
+    pop     es
+    mov     si, str_fat_read_err
+    call    log_error_msg
+    popa
+    ret
+.usage:
+    mov     si, str_fat_load_usage
+    call    log_error_msg
+    popa
+    ret
+.notfound:
+    mov     si, str_fat_not_found
+    call    log_error_msg
+    popa
+    ret
+.isdir:
+    mov     si, str_fat_is_dir
+    call    log_error_msg
+    popa
+    ret
+.empty:
+    mov     si, str_fat_empty_file
+    call    log_error_msg
+    popa
+    ret
+.toolarge:
+    mov     si, str_fat_too_large
+    call    log_error_msg
+    popa
+    ret
+
 fat_dap          db 0x10, 0
 fat_dap_count    dw 1
 fat_dap_off      dw 0
@@ -487,6 +647,8 @@ fat_linepos      dw 0
 fat_lines        dw 0
 fat_guard        dw 0
 fat_linebuf      times 56 db 0
+fat_load_total   dw 0
+fat_dispbuf      times 16 db 0
 fat_str_empty    db 0
 str_fat_ls_hdr   db "[FAT] root directory:", 0
 str_fat_ls_pfx   db "  ", 0
@@ -498,5 +660,10 @@ str_fat_cat_usage db "[ERR] Use: cat <filename>", 0
 str_fat_not_found db "[ERR] File not found.", 0
 str_fat_is_dir   db "[ERR] Entry is a directory.", 0
 str_fat_trunc    db "[FAT] output truncated", 0
+str_fat_load_usage db "[ERR] Use: load <filename>", 0
+str_fat_empty_file db "[ERR] File is empty.", 0
+str_fat_too_large db "[ERR] File exceeds 4096 bytes.", 0
+str_fat_load_ok  db "[FAT] loaded ", 0
+str_fat_load_at  db " bytes from ", 0
 
 %endif

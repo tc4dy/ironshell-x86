@@ -98,6 +98,7 @@ Once booted in QEMU, the interactive shell accepts:
 | `raw` | Execute shellcode at `0xA000` through the sandbox (must end in `retf`) |
 | `ls` | List the FAT12 root directory |
 | `cat <name>` | Print a text file from the FAT12 root directory |
+| `load <name>` | Load a FAT12 file into `0xA000` for `disasm` or `raw` |
 | `info` | Display system memory layout and load addresses |
 | `clear` | Clear the execution log panel |
 | `theme <1-5>` | Apply a color theme |
