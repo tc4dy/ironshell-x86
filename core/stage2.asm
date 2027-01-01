@@ -5,6 +5,8 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
+command_count       equ 18
+
 %include "config/errors.asm"
 %include "config/policies.asm"
 %include "lib/string.asm"
@@ -2214,6 +2216,10 @@ cmd_fill            db "FILL", 0
 cmd_loadhex         db "LOADHEX", 0
 cmd_disasm          db "DISASM", 0
 cmd_raw             db "RAW", 0
+command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
+                    dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
+                    dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
+                    dw cmd_loadhex, cmd_disasm, cmd_raw
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0
 sub_reset           db "RESET", 0

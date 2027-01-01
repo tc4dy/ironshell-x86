@@ -240,6 +240,9 @@ def run_tests():
         out = machine.send("errors")
         check("Invalid argument" in out, out)
 
+        out = machine.send("po\t")
+        check("poke" in out and "Use: poke" in out, out)
+
         results.append("all serial test cases passed")
     finally:
         machine.close()

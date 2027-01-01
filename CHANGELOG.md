@@ -19,6 +19,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - loader now enables the a20 gate before loading the remaining modules
 - serial output now uses a bounded transmit wait instead of spinning forever
 - status bar now shows live policy score theme filter and payload selection
+- tab completion now fills unique shell command prefixes
 - poke fill and loadhex commands write bytes into physical memory
 - sandbox stats and log commands expose counters and recorded violations
 - sandbox scan now records io port access and blocks more privileged opcodes

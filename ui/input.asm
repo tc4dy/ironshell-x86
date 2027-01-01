@@ -281,6 +281,8 @@ input_readline:
     je      .enter
     cmp     al, 0x08
     je      .backspace
+    cmp     al, 0x09
+    je      .complete
     cmp     al, 0x00
     je      .special
 
@@ -341,6 +343,14 @@ input_readline:
     call    input_echo_backspace
     jmp     .key
 
+.complete:
+    mov     [input_len], cx
+    call    input_complete
+    mov     cx, [input_len]
+    mov     di, input_buf
+    add     di, cx
+    jmp     .key
+
 .enter:
     mov     byte [di], 0
     mov     [input_len], cx
@@ -348,6 +358,108 @@ input_readline:
     test    cx, cx
     jz      .done
     call    hist_push
+.done:
+    popa
+    ret
+
+cmd_prefix_match:
+    push    si
+    push    di
+    push    cx
+    push    bx
+.loop:
+    test    cx, cx
+    jz      .ok
+    mov     al, [si]
+    call    to_upper
+    mov     bh, al
+    mov     al, [di]
+    call    to_upper
+    cmp     al, bh
+    jne     .no
+    inc     si
+    inc     di
+    dec     cx
+    jmp     .loop
+.ok:
+    mov     al, 1
+    pop     bx
+    pop     cx
+    pop     di
+    pop     si
+    ret
+.no:
+    xor     al, al
+    pop     bx
+    pop     cx
+    pop     di
+    pop     si
+    ret
+
+input_complete:
+    pusha
+    mov     cx, [input_len]
+    test    cx, cx
+    jz      .done
+    mov     si, input_buf
+.scan_args:
+    cmp     byte [si], ' '
+    je      .done
+    inc     si
+    loop    .scan_args
+
+    xor     bx, bx
+    xor     dx, dx
+    xor     bp, bp
+.match_loop:
+    cmp     bx, command_count
+    jae     .matches_done
+    mov     ax, bx
+    shl     ax, 1
+    mov     si, command_table
+    add     si, ax
+    mov     di, [si]
+    mov     si, input_buf
+    mov     cx, [input_len]
+    call    cmd_prefix_match
+    test    al, al
+    jz      .next
+    inc     dx
+    mov     bp, di
+.next:
+    inc     bx
+    jmp     .match_loop
+
+.matches_done:
+    cmp     dx, 1
+    jne     .done
+    mov     si, bp
+    call    str_len
+    cmp     cx, [input_len]
+    jbe     .done
+    mov     si, bp
+    add     si, [input_len]
+    mov     di, input_buf
+    add     di, [input_len]
+    mov     bx, [input_len]
+.copy:
+    lodsb
+    test    al, al
+    jz      .copied
+    cmp     al, 'A'
+    jb      .no_lower
+    cmp     al, 'Z'
+    ja      .no_lower
+    add     al, 0x20
+.no_lower:
+    mov     [di], al
+    inc     di
+    inc     bx
+    call    input_echo_char
+    jmp     .copy
+.copied:
+    mov     [input_len], bx
+    mov     byte [input_buf + bx], 0
 .done:
     popa
     ret
