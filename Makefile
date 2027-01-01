@@ -74,7 +74,7 @@ $(LOADER): boot/loader.asm config/memory.asm lib/disk.asm
 	fi; \
 	printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
 
-$(STAGE2): core/stage2.asm config/memory.asm config/errors.asm config/policies.asm lib/string.asm lib/math.asm lib/serial.asm ui/screen.asm ui/log.asm ui/input.asm ui/menu.asm core/sysinfo.asm core/payloads.asm
+$(STAGE2): core/stage2.asm config/memory.asm config/errors.asm config/policies.asm lib/string.asm lib/math.asm lib/serial.asm lib/fat.asm ui/screen.asm ui/log.asm ui/input.asm ui/menu.asm core/sysinfo.asm core/payloads.asm
 	@printf '  [ASM]   %s\n' "$<"
 	@$(NASM) $(NASMFLAGS) -o $@ $<
 	@SIZE=$$(wc -c < $@); \

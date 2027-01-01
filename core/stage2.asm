@@ -5,13 +5,14 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
-command_count       equ 18
+command_count       equ 19
 
 %include "config/errors.asm"
 %include "config/policies.asm"
 %include "lib/string.asm"
 %include "lib/math.asm"
 %include "lib/serial.asm"
+%include "lib/fat.asm"
 %include "ui/screen.asm"
 %include "ui/log.asm"
 %include "ui/input.asm"
@@ -263,6 +264,10 @@ dispatch_cmd:
     call    strcmp_ci
     jz      .raw
 
+    mov     di, cmd_ls
+    call    strcmp_ci
+    jz      .ls
+
     mov     di, cmd_themes
     call    strcmp_ci
     jz      .themes
@@ -310,6 +315,8 @@ dispatch_cmd:
 .disasm:    call command_disasm
             jmp .done
 .raw:       call command_raw
+            jmp .done
+.ls:        call fat_cmd_ls
             jmp .done
 .themes:    call cmd_list_themes
             jmp .done
@@ -1059,6 +1066,8 @@ cmd_show_help:
     mov     si, str_help_disasm
     call    log_colored
     mov     si, str_help_raw
+    call    log_colored
+    mov     si, str_help_ls
     call    log_colored
     call    log_separator
     popa
@@ -2009,6 +2018,7 @@ str_help_errors     db "  errors           Show last error and description", 0
 str_help_write      db "  poke fill loadhex  Edit memory", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_help_raw        db "  raw               Run shellcode at 0xA000", 0
+str_help_ls         db "  ls                 List FAT12 root directory", 0
 str_sel_ok          db "[OK] Payload selection updated.", 0
 str_err_bad_idx     db "[ERR] Invalid index. Provide a decimal number.", 0
 str_err_oob         db "[ERR] Index out of range.", 0
@@ -2216,10 +2226,11 @@ cmd_fill            db "FILL", 0
 cmd_loadhex         db "LOADHEX", 0
 cmd_disasm          db "DISASM", 0
 cmd_raw             db "RAW", 0
+cmd_ls              db "LS", 0
 command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
                     dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
                     dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
-                    dw cmd_loadhex, cmd_disasm, cmd_raw
+                    dw cmd_loadhex, cmd_disasm, cmd_raw, cmd_ls
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0
 sub_reset           db "RESET", 0

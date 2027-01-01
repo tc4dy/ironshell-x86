@@ -243,6 +243,9 @@ def run_tests():
         out = machine.send("po\t")
         check("poke" in out and "Use: poke" in out, out)
 
+        out = machine.send("ls")
+        check("HELLO.TXT" in out and "RET.BIN" in out, out)
+
         results.append("all serial test cases passed")
     finally:
         machine.close()
