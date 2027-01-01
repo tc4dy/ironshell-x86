@@ -54,6 +54,12 @@ loader_start:
     mov     dx, STAGE2_LBA
     call    disk_load
     jc      fatal_disk
+    mov     ax, STAGE2_SEG
+    xor     bx, bx
+    mov     cx, STAGE2_MAX_BYTES / 2
+    mov     dx, stage2_checksum
+    call    verify_sum
+    jc      fatal_checksum
 
     mov     si, msg_load_sandbox
     mov     bl, COL_OK
@@ -64,6 +70,12 @@ loader_start:
     mov     dx, SANDBOX_LBA
     call    disk_load
     jc      fatal_disk
+    mov     ax, SANDBOX_SEG
+    mov     bx, SANDBOX_OFF
+    mov     cx, SANDBOX_MAX_BYTES / 2
+    mov     dx, sandbox_checksum
+    call    verify_sum
+    jc      fatal_checksum
 
     mov     si, msg_load_theme
     mov     bl, COL_OK
@@ -74,6 +86,12 @@ loader_start:
     mov     dx, THEME_LBA
     call    disk_load
     jc      fatal_disk
+    mov     ax, THEME_SEG
+    mov     bx, THEME_OFF
+    mov     cx, THEME_MAX_BYTES / 2
+    mov     dx, theme_checksum
+    call    verify_sum
+    jc      fatal_checksum
 
     mov     si, msg_load_filter
     mov     bl, COL_OK
@@ -84,6 +102,12 @@ loader_start:
     mov     dx, FILTER_LBA
     call    disk_load
     jc      fatal_disk
+    mov     ax, FILTER_SEG
+    mov     bx, FILTER_OFF
+    mov     cx, FILTER_MAX_BYTES / 2
+    mov     dx, filter_checksum
+    call    verify_sum
+    jc      fatal_checksum
 
     mov     si, msg_load_disasm
     mov     bl, COL_OK
@@ -94,6 +118,12 @@ loader_start:
     mov     dx, DISASM_LBA
     call    disk_load
     jc      fatal_disk
+    mov     ax, DISASM_SEG
+    xor     bx, bx
+    mov     cx, DISASM_MAX_BYTES / 2
+    mov     dx, disasm_checksum
+    call    verify_sum
+    jc      fatal_checksum
 
     mov     si, msg_launch
     mov     bl, COL_HEADER
@@ -159,6 +189,36 @@ loader_enable_a20:
     ret
 .enabled:
     clc
+    ret
+
+verify_sum:
+    push    ax
+    push    bx
+    push    cx
+    push    dx
+    push    si
+    push    di
+    push    ds
+    mov     ds, ax
+    mov     si, bx
+    xor     di, di
+.loop:
+    lodsw
+    add     di, ax
+    loop    .loop
+    pop     ds
+    cmp     di, dx
+    pop     di
+    pop     si
+    pop     dx
+    pop     cx
+    pop     bx
+    pop     ax
+    jc      .bad
+    clc
+    ret
+.bad:
+    stc
     ret
 
 vga_clear:
@@ -294,6 +354,24 @@ progress_bar:
     popa
     ret
 
+fatal_checksum:
+    push    es
+    mov     ax, VGA_SEG
+    mov     es, ax
+    mov     si, msg_checksum_err
+    mov     di, (23 * SCREEN_COLS + 2) * 2
+    mov     ah, COL_ERROR
+    call    vga_puts
+    mov     si, msg_halt
+    mov     di, (24 * SCREEN_COLS + 2) * 2
+    mov     ah, COL_WARN
+    call    vga_puts
+    pop     es
+.freeze:
+    cli
+    hlt
+    jmp     .freeze
+
 fatal_disk:
     push    es
     mov     ax, VGA_SEG
@@ -327,6 +405,9 @@ msg_load_filter   db "[*] Loading log filter module...", 0
 msg_load_disasm   db "[*] Loading disassembler module...", 0
 msg_launch        db "[+] All modules verified. Transferring control...", 0
 msg_disk_err      db "[!] FATAL: Disk read failure. Sector unreadable.", 0
+msg_checksum_err  db "[!] FATAL: Module checksum mismatch. Image corrupted.", 0
 msg_halt          db "    System halted. Press RESET to restart.", 0
+
+%include "build/checksums.inc"
 
 %include "lib/disk.asm"

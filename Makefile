@@ -64,7 +64,8 @@ $(STAGE1): boot/stage1.asm config/memory.asm config/errors.asm
 	fi; \
 	printf '  [OK]    %s (%d bytes)\n' "$@" $$SIZE
 
-$(LOADER): boot/loader.asm config/memory.asm lib/disk.asm
+$(LOADER): boot/loader.asm config/memory.asm lib/disk.asm $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) tools/gen_checksums.py
+	@python3 tools/gen_checksums.py build/checksums.inc
 	@printf '  [ASM]   %s\n' "$<"
 	@$(NASM) $(NASMFLAGS) -o $@ $<
 	@SIZE=$$(wc -c < $@); \
@@ -159,7 +160,7 @@ disasm: $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM)
 	@$(NDISASM) -b 16 -o 0x20000 $(DISASM)
 
 clean:
-	@rm -f $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) $(IMAGE)
+	@rm -f $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) $(IMAGE) build/checksums.inc
 	@printf '  [OK]    Clean complete.\n'
 
 .PHONY: all check run run-sdl debug test disasm clean
