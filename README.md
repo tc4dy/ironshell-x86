@@ -87,6 +87,9 @@ Once booted in QEMU, the interactive shell accepts:
 | `sandbox score` | Show the current sandbox integrity score |
 | `sandbox reset` | Reset policy, score, counters and sandbox state |
 | `dump <hex>` | Hexdump 32 bytes at a given memory address |
+| `poke <hex> <byte>` | Write one hex byte to a memory address |
+| `fill <hex> <byte> <count>` | Fill memory with one byte for count bytes |
+| `loadhex <hex> <bytes>` | Write hex byte string to memory |
 | `info` | Display system memory layout and load addresses |
 | `clear` | Clear the execution log panel |
 | `theme <1-5>` | Apply a color theme |

@@ -241,6 +241,18 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .filter
 
+    mov     di, cmd_poke
+    call    strcmp_pfx
+    jz      .poke
+
+    mov     di, cmd_fill
+    call    strcmp_pfx
+    jz      .fill
+
+    mov     di, cmd_loadhex
+    call    strcmp_pfx
+    jz      .loadhex
+
     mov     di, cmd_themes
     call    strcmp_ci
     jz      .themes
@@ -278,6 +290,12 @@ dispatch_cmd:
 .theme:     call cmd_set_theme
             jmp .done
 .filter:    call cmd_set_filter
+            jmp .done
+.poke:      call command_poke
+            jmp .done
+.fill:      call command_fill
+            jmp .done
+.loadhex:   call command_loadhex
             jmp .done
 .themes:    call cmd_list_themes
             jmp .done
@@ -938,6 +956,8 @@ cmd_show_help:
     call    log_colored
     mov     si, str_help_errors
     call    log_colored
+    mov     si, str_help_write
+    call    log_colored
     call    log_separator
     popa
     ret
@@ -1040,6 +1060,191 @@ cmd_hexdump:
     call    log_error_msg
     popa
     stc
+    ret
+
+command_poke:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .bad
+    mov     [edit_addr], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .bad
+    cmp     ax, 0xFF
+    ja      .bad
+    mov     [edit_value], ax
+    mov     bx, [edit_addr]
+    mov     dl, al
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     [es:bx], dl
+    pop     es
+    mov     si, str_poke_ok
+    call    log_partial
+    mov     ax, [edit_addr]
+    call    emit_hex_word
+    mov     si, str_poke_at
+    call    log_partial
+    mov     ax, [edit_value]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_err_poke
+    call    log_error_msg
+    popa
+    ret
+
+command_fill:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .bad
+    mov     [edit_addr], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .bad
+    cmp     ax, 0xFF
+    ja      .bad
+    mov     [edit_value], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    call    parse_decimal_si
+    jc      .bad
+    test    ax, ax
+    jz      .bad
+    mov     [edit_count], ax
+    mov     bx, [edit_addr]
+    mov     cx, ax
+    add     ax, bx
+    jnc     .in_bounds
+    cmp     ax, 0
+    jne     .bad
+.in_bounds:
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     di, bx
+    mov     al, [edit_value]
+    cld
+    rep     stosb
+    pop     es
+    mov     si, str_fill_ok
+    call    log_partial
+    mov     ax, [edit_addr]
+    call    emit_hex_word
+    mov     si, str_fill_count
+    call    log_partial
+    mov     ax, [edit_count]
+    call    log_decimal
+    mov     si, str_fill_with
+    call    log_partial
+    mov     ax, [edit_value]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_err_fill
+    call    log_error_msg
+    popa
+    ret
+
+command_loadhex:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .bad
+    mov     [edit_addr], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .bad
+    mov     bp, si
+    xor     cx, cx
+.validate:
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .validated
+    mov     bl, [si]
+    call    hex_nibble
+    jc      .bad
+    inc     si
+    mov     bl, [si]
+    test    bl, bl
+    jz      .bad
+    call    hex_nibble
+    jc      .bad
+    inc     si
+    inc     cx
+    jmp     .validate
+.validated:
+    test    cx, cx
+    jz      .bad
+    mov     [edit_count], cx
+    mov     ax, [edit_addr]
+    add     ax, cx
+    jnc     .in_bounds
+    cmp     ax, 0
+    jne     .bad
+.in_bounds:
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     di, [edit_addr]
+    mov     si, bp
+    mov     cx, [edit_count]
+.write_loop:
+    call    skip_spaces_si
+    mov     bl, [si]
+    call    hex_nibble
+    mov     al, bl
+    shl     al, 4
+    inc     si
+    mov     bl, [si]
+    call    hex_nibble
+    or      al, bl
+    inc     si
+    mov     [es:di], al
+    inc     di
+    dec     cx
+    jnz     .write_loop
+    pop     es
+    mov     si, str_load_ok
+    call    log_partial
+    mov     ax, [edit_count]
+    call    log_decimal
+    mov     si, str_load_at
+    call    log_partial
+    mov     ax, [edit_addr]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_err_loadhex
+    call    log_error_msg
+    popa
     ret
 
 emit_hex_word:
@@ -1407,6 +1612,9 @@ last_error          dw 0
 canary_depth        dw 4
 port_base           dw 0x03F8
 ivt_dump_count      dw 16
+edit_addr           dw 0
+edit_value          dw 0
+edit_count          dw 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -1487,6 +1695,7 @@ str_help_themes     db "  themes           List all available themes", 0
 str_help_filter     db "  filter <0-5>     Filter log by color", 0
 str_help_filters    db "  filters          List all available log filters", 0
 str_help_errors     db "  errors           Show last error and description", 0
+str_help_write      db "  poke fill loadhex  Edit memory", 0
 str_sel_ok          db "[OK] Payload selection updated.", 0
 str_err_bad_idx     db "[ERR] Invalid index. Provide a decimal number.", 0
 str_err_oob         db "[ERR] Index out of range.", 0
@@ -1580,6 +1789,17 @@ str_colon_sp        db "]: ", 0
 str_colon           db ": ", 0
 str_arrow           db " -> 0x", 0
 str_space           db " ", 0
+str_empty           db 0
+str_poke_ok         db "[OK] wrote 0x", 0
+str_poke_at         db " <- 0x", 0
+str_fill_ok         db "[OK] filled 0x", 0
+str_fill_count      db " x ", 0
+str_fill_with       db " with 0x", 0
+str_load_ok         db "[OK] loaded ", 0
+str_load_at         db " bytes at 0x", 0
+str_err_poke        db "[ERR] Use: poke <hexaddr> <hexbyte>", 0
+str_err_fill        db "[ERR] Use: fill <hexaddr> <hexbyte> <count>", 0
+str_err_loadhex     db "[ERR] Use: loadhex <hexaddr> <hexbytes>", 0
 
 str_pl_msgbox       db "MSGBOX     - Segment register probe", 0
 str_pl_memwalk      db "MEMWALK    - BDA memory region walker", 0
@@ -1603,6 +1823,9 @@ cmd_filter          db "FILTER", 0
 cmd_themes          db "THEMES", 0
 cmd_filters         db "FILTERS", 0
 cmd_errors          db "ERRORS", 0
+cmd_poke            db "POKE", 0
+cmd_fill            db "FILL", 0
+cmd_loadhex         db "LOADHEX", 0
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0
 sub_reset           db "RESET", 0

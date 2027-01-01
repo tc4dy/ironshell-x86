@@ -138,6 +138,15 @@ skip_decimal_si:
 .done:
     ret
 
+skip_hex_digits_si:
+    mov     bl, [si]
+    call    hex_nibble
+    jc      .done
+    inc     si
+    jmp     skip_hex_digits_si
+.done:
+    ret
+
 parse_decimal_si:
     push    si
     xor     ax, ax
