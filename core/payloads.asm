@@ -21,6 +21,8 @@ payload_dispatch:
     je      payload_ivtdump
     cmp     ax, 7
     je      payload_memmap
+    cmp     ax, 8
+    je      payload_cmos
     stc
     ret
 
@@ -528,6 +530,183 @@ payload_memmap:
     call    log_error_msg
     popa
     stc
+    ret
+
+cmos_read:
+    push    dx
+    push    bx
+    mov     bl, al
+    or      al, 0x80
+    mov     dx, 0x70
+    out     dx, al
+    mov     dx, 0x71
+    in      al, dx
+    mov     bh, al
+    mov     dx, 0x70
+    xor     al, al
+    out     dx, al
+    mov     al, bh
+    pop     bx
+    pop     dx
+    ret
+
+cmos_wait_update:
+    push    cx
+    mov     cx, 10000
+.loop:
+    mov     al, 0x0A
+    call    cmos_read
+    test    al, 0x80
+    jz      .ok
+    loop    .loop
+    pop     cx
+    stc
+    ret
+.ok:
+    pop     cx
+    clc
+    ret
+
+bcd_to_bin:
+    push    bx
+    mov     bl, al
+    and     bl, 0x0F
+    shr     al, 4
+    mov     bh, 10
+    mul     bh
+    xor     bh, bh
+    add     ax, bx
+    pop     bx
+    ret
+
+cmos_normalize:
+    push    bx
+    test    byte [rtc_status], 0x04
+    jnz     .done
+    call    bcd_to_bin
+.done:
+    pop     bx
+    ret
+
+payload_cmos:
+    pusha
+    mov     si, str_rtc_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    call    cmos_wait_update
+    jnc     .read
+    mov     si, str_rtc_busy
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+.read:
+    mov     al, 0x0B
+    call    cmos_read
+    mov     [rtc_status], al
+
+    mov     al, 0x00
+    call    cmos_read
+    mov     [rtc_vals + 0], al
+    mov     al, 0x02
+    call    cmos_read
+    mov     [rtc_vals + 1], al
+    mov     al, 0x04
+    call    cmos_read
+    mov     [rtc_vals + 2], al
+    mov     al, 0x07
+    call    cmos_read
+    mov     [rtc_vals + 3], al
+    mov     al, 0x08
+    call    cmos_read
+    mov     [rtc_vals + 4], al
+    mov     al, 0x09
+    call    cmos_read
+    mov     [rtc_vals + 5], al
+    mov     al, 0x32
+    call    cmos_read
+    mov     [rtc_vals + 6], al
+
+    mov     al, [rtc_vals + 0]
+    call    cmos_normalize
+    mov     [rtc_vals + 0], al
+    mov     al, [rtc_vals + 1]
+    call    cmos_normalize
+    mov     [rtc_vals + 1], al
+    mov     al, [rtc_vals + 2]
+    mov     bl, al
+    and     al, 0x7F
+    call    cmos_normalize
+    test    byte [rtc_status], 0x02
+    jnz     .hour_ok
+    cmp     al, 12
+    jb      .hour_am
+    sub     al, 12
+.hour_am:
+    test    bl, 0x80
+    jz      .hour_ok
+    add     al, 12
+.hour_ok:
+    mov     [rtc_vals + 2], al
+    mov     al, [rtc_vals + 3]
+    call    cmos_normalize
+    mov     [rtc_vals + 3], al
+    mov     al, [rtc_vals + 4]
+    call    cmos_normalize
+    mov     [rtc_vals + 4], al
+    mov     al, [rtc_vals + 5]
+    call    cmos_normalize
+    mov     [rtc_vals + 5], al
+    mov     al, [rtc_vals + 6]
+    call    cmos_normalize
+    cmp     al, 100
+    jb      .cent_ok
+    mov     al, 20
+.cent_ok:
+    mov     [rtc_vals + 6], al
+
+    mov     si, str_rtc_date
+    call    log_partial
+    mov     al, [rtc_vals + 6]
+    xor     ah, ah
+    call    log_dec2
+    mov     al, [rtc_vals + 5]
+    xor     ah, ah
+    call    log_dec2
+    mov     si, str_dash
+    call    log_partial
+    mov     al, [rtc_vals + 4]
+    xor     ah, ah
+    call    log_dec2
+    mov     si, str_dash
+    call    log_partial
+    mov     al, [rtc_vals + 3]
+    xor     ah, ah
+    call    log_dec2
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_rtc_time
+    call    log_partial
+    mov     al, [rtc_vals + 2]
+    xor     ah, ah
+    call    log_dec2
+    mov     si, str_tight_colon
+    call    log_partial
+    mov     al, [rtc_vals + 1]
+    xor     ah, ah
+    call    log_dec2
+    mov     si, str_tight_colon
+    call    log_partial
+    mov     al, [rtc_vals + 0]
+    xor     ah, ah
+    call    log_dec2
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    popa
+    clc
     ret
 
 %endif

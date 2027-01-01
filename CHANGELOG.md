@@ -16,6 +16,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - sandbox stats and log commands expose counters and recorded violations
 - sandbox scan now records io port access and blocks more privileged opcodes
 - added a 16 bit disassembler module and the disasm shell command
+- added a cmos payload that reads and prints the real time clock
 - ivt snapshot and restore preserve the caller interrupt flag state
 
 ## [2.1.8] - current

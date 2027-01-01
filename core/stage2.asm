@@ -1467,6 +1467,19 @@ log_decimal:
     popa
     ret
 
+log_dec2:
+    pusha
+    cmp     ax, 10
+    jae     .two
+    push    ax
+    mov     si, str_zero
+    call    log_partial
+    pop     ax
+.two:
+    call    log_decimal
+    popa
+    ret
+
 nibble_out:
     pusha
     call    hex_nibble_to_ascii
@@ -1734,7 +1747,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 7], 0x01
 
-    mov     word [payload_count], 8
+    mov     si, str_pl_cmos
+    mov     di, payload_names + 8 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 8], 0x01
+
+    mov     word [payload_count], 9
     popa
     pop     es
     ret
@@ -1762,6 +1780,8 @@ edit_addr           dw 0
 edit_value          dw 0
 edit_count          dw 0
 edit_len            dw 0
+rtc_status          db 0
+rtc_vals            times 7 db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -1948,6 +1968,13 @@ str_colon_sp        db "]: ", 0
 str_colon           db ": ", 0
 str_arrow           db " -> 0x", 0
 str_space           db " ", 0
+str_zero            db "0", 0
+str_dash            db "-", 0
+str_tight_colon     db ":", 0
+str_rtc_hdr         db "[PAYLOAD:CMOS] Reading CMOS real time clock:", 0
+str_rtc_busy        db "  [RTC] update flag timeout, values may be unstable", 0
+str_rtc_date        db "  Date   : ", 0
+str_rtc_time        db "  Time   : ", 0
 str_empty           db 0
 str_poke_ok         db "[OK] wrote 0x", 0
 str_poke_at         db " <- 0x", 0
@@ -1970,6 +1997,7 @@ str_pl_nxprobe      db "NXPROBE    - NX/DEP execution probe", 0
 str_pl_cpuinfo      db "CPUINFO    - Full CPUID enumeration", 0
 str_pl_ivtdump      db "IVTDUMP    - IVT vector dump [arg: count]", 0
 str_pl_memmap       db "MEMMAP     - E820 system memory map", 0
+str_pl_cmos         db "CMOS       - CMOS real time clock", 0
 
 cmd_run             db "RUN", 0
 cmd_list            db "LIST", 0

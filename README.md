@@ -119,6 +119,7 @@ Once booted in QEMU, the interactive shell accepts:
 | 5 | `CPUINFO` | Full CPUID enumeration — vendor, brand, stepping, SSE/AVX | [+] Safe |
 | 6 | `IVTDUMP` | Dumps N Interrupt Vector Table entries; default 16 (INT 0–15) | [+] Safe |
 | 7 | `MEMMAP` | Queries E820 system memory map via INT 15h; falls back to INT 12h | [+] Safe |
+| 8 | `CMOS` | Reads CMOS RTC date and time registers | [+] Safe |
 
 **Payload arguments** — use `sel <n> <arg>` before `run`:
 
