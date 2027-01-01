@@ -25,6 +25,8 @@ payload_dispatch:
     je      payload_cmos
     cmp     ax, 9
     je      payload_pci
+    cmp     ax, 10
+    je      payload_ata
     stc
     ret
 
@@ -832,6 +834,163 @@ payload_pci:
 .done:
     popa
     clc
+    ret
+
+ata_wait_ready:
+    mov     dx, 0x1F7
+    mov     cx, 0xFFFF
+.loop:
+    in      al, dx
+    cmp     al, 0xFF
+    je      .fail
+    test    al, 0x80
+    jnz     .next
+    test    al, 0x01
+    jnz     .fail
+    test    al, 0x08
+    jnz     .ok
+.next:
+    loop    .loop
+.fail:
+    stc
+    ret
+.ok:
+    clc
+    ret
+
+ata_extract_string:
+    push    di
+    push    si
+    push    cx
+    mov     bx, di
+.copy:
+    mov     al, [si + 1]
+    mov     [di], al
+    inc     di
+    mov     al, [si]
+    mov     [di], al
+    inc     di
+    add     si, 2
+    loop    .copy
+    cmp     di, bx
+    je      .term
+    cmp     byte [di - 1], ' '
+    jne     .term
+    dec     di
+    jmp     .copy_trim
+.copy_trim:
+    cmp     di, bx
+    je      .term
+    cmp     byte [di - 1], ' '
+    jne     .term
+    dec     di
+    jmp     .copy_trim
+.term:
+    mov     byte [di], 0
+    pop     cx
+    pop     si
+    pop     di
+    ret
+
+payload_ata:
+    pusha
+    mov     si, str_ata_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     dx, 0x1F6
+    mov     al, 0xA0
+    out     dx, al
+    mov     dx, 0x3F6
+    in      al, dx
+    in      al, dx
+    in      al, dx
+    in      al, dx
+    mov     dx, 0x1F2
+    xor     al, al
+    out     dx, al
+    mov     dx, 0x1F3
+    out     dx, al
+    mov     dx, 0x1F4
+    out     dx, al
+    mov     dx, 0x1F5
+    out     dx, al
+    mov     dx, 0x1F7
+    mov     al, 0xEC
+    out     dx, al
+    mov     dx, 0x1F7
+    in      al, dx
+    test    al, al
+    jz      .fail
+    mov     dx, 0x1F4
+    in      al, dx
+    mov     bl, al
+    mov     dx, 0x1F5
+    in      al, dx
+    or      al, bl
+    jnz     .fail
+    call    ata_wait_ready
+    jc      .fail
+
+    push    es
+    push    ds
+    pop     es
+    mov     di, ata_buf
+    mov     cx, 256
+    mov     dx, 0x1F0
+    cld
+    rep     insw
+    pop     es
+
+    mov     si, ata_buf + 54
+    mov     di, ata_text
+    mov     cx, 20
+    call    ata_extract_string
+    mov     si, str_ata_model
+    call    log_partial
+    cmp     byte [ata_text], 0
+    jne     .model_ok
+    mov     si, str_ata_none
+    jmp     .model_out
+.model_ok:
+    mov     si, ata_text
+.model_out:
+    mov     bl, LOG_SLOT_BRIGHT
+    call    log_colored
+
+    mov     si, ata_buf + 20
+    mov     di, ata_text
+    mov     cx, 10
+    call    ata_extract_string
+    mov     si, str_ata_serial
+    call    log_partial
+    cmp     byte [ata_text], 0
+    jne     .serial_ok
+    mov     si, str_ata_none
+    jmp     .serial_out
+.serial_ok:
+    mov     si, ata_text
+.serial_out:
+    mov     bl, LOG_SLOT_BRIGHT
+    call    log_colored
+
+    mov     si, str_ata_lba
+    call    log_partial
+    mov     ax, [ata_buf + 122]
+    call    emit_hex_word
+    mov     ax, [ata_buf + 120]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.fail:
+    mov     si, str_ata_fail
+    call    log_error_msg
+    popa
+    stc
     ret
 
 %endif

@@ -1757,7 +1757,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 9], 0x01
 
-    mov     word [payload_count], 10
+    mov     si, str_pl_ata
+    mov     di, payload_names + 10 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 10], 0x01
+
+    mov     word [payload_count], 11
     popa
     pop     es
     ret
@@ -1796,6 +1801,8 @@ pci_vendor          dw 0
 pci_device          dw 0
 pci_class           db 0
 pci_subclass        db 0
+ata_buf             times 512 db 0
+ata_text            times 48 db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -1997,6 +2004,12 @@ str_pci_space       db " ", 0
 str_pci_class       db " class ", 0
 str_pci_none        db "  [PCI] no devices found", 0
 str_pci_limit       db "  [PCI] device display limit reached", 0
+str_ata_hdr         db "[PAYLOAD:ATA] Probing primary master via IDENTIFY:", 0
+str_ata_model       db "  Model  : ", 0
+str_ata_serial      db "  Serial : ", 0
+str_ata_lba         db "  LBA28  : 0x", 0
+str_ata_none        db "(none)", 0
+str_ata_fail        db "[ERR] ATA IDENTIFY failed or no drive present.", 0
 str_empty           db 0
 str_poke_ok         db "[OK] wrote 0x", 0
 str_poke_at         db " <- 0x", 0
@@ -2021,6 +2034,7 @@ str_pl_ivtdump      db "IVTDUMP    - IVT vector dump [arg: count]", 0
 str_pl_memmap       db "MEMMAP     - E820 system memory map", 0
 str_pl_cmos         db "CMOS       - CMOS real time clock", 0
 str_pl_pci          db "PCI        - PCI configuration scanner", 0
+str_pl_ata          db "ATA        - ATA PIO identify probe", 0
 
 cmd_run             db "RUN", 0
 cmd_list            db "LIST", 0

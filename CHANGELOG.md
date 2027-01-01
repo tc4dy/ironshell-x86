@@ -18,6 +18,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - added a 16 bit disassembler module and the disasm shell command
 - added a cmos payload that reads and prints the real time clock
 - added a pci payload that scans configuration space and lists devices
+- added an ata payload that reads model serial and lba fields with identify
 - ivt snapshot and restore preserve the caller interrupt flag state
 
 ## [2.1.8] - current
