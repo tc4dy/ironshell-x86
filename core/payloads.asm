@@ -33,6 +33,8 @@ payload_dispatch:
     je      payload_smbios
     cmp     ax, 13
     je      payload_acpi
+    cmp     ax, 14
+    je      payload_pit
     stc
     ret
 
@@ -1416,6 +1418,127 @@ payload_acpi:
     mov     si, str_smbios_bad
     mov     bl, LOG_SLOT_WARN
 .sum_out:
+    call    log_colored
+    popa
+    clc
+    ret
+
+payload_pit:
+    pusha
+    mov     si, str_pit_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     dx, 0x20
+    mov     al, 0x0A
+    out     dx, al
+    in      al, dx
+    mov     [pit_irr], al
+    mov     dx, 0x20
+    mov     al, 0x0B
+    out     dx, al
+    in      al, dx
+    mov     [pit_isr], al
+    mov     dx, 0x21
+    in      al, dx
+    mov     [pit_imr], al
+
+    mov     dx, 0xA0
+    mov     al, 0x0A
+    out     dx, al
+    in      al, dx
+    mov     [pit_sirr], al
+    mov     dx, 0xA0
+    mov     al, 0x0B
+    out     dx, al
+    in      al, dx
+    mov     [pit_sisr], al
+    mov     dx, 0xA1
+    in      al, dx
+    mov     [pit_simr], al
+
+    mov     dx, 0x43
+    mov     al, 0x00
+    out     dx, al
+    mov     dx, 0x40
+    in      al, dx
+    mov     bl, al
+    in      al, dx
+    mov     bh, al
+    mov     [pit_ch0], bx
+
+    mov     dx, 0x43
+    mov     al, 0x80
+    out     dx, al
+    mov     dx, 0x42
+    in      al, dx
+    mov     bl, al
+    in      al, dx
+    mov     bh, al
+    mov     [pit_ch2], bx
+
+    mov     dx, 0x61
+    in      al, dx
+    mov     [pit_port61], al
+
+    mov     si, str_pit_m
+    call    log_partial
+    mov     si, str_pit_imr
+    call    log_partial
+    mov     al, [pit_imr]
+    call    emit_hex_byte_inline
+    mov     si, str_pit_irr
+    call    log_partial
+    mov     al, [pit_irr]
+    call    emit_hex_byte_inline
+    mov     si, str_pit_isr
+    call    log_partial
+    mov     al, [pit_isr]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_pit_s
+    call    log_partial
+    mov     si, str_pit_imr
+    call    log_partial
+    mov     al, [pit_simr]
+    call    emit_hex_byte_inline
+    mov     si, str_pit_irr
+    call    log_partial
+    mov     al, [pit_sirr]
+    call    emit_hex_byte_inline
+    mov     si, str_pit_isr
+    call    log_partial
+    mov     al, [pit_sisr]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_pit_ch0
+    call    log_partial
+    mov     ax, [pit_ch0]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_pit_ch2
+    call    log_partial
+    mov     ax, [pit_ch2]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_pit_61
+    call    log_partial
+    mov     al, [pit_port61]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
     popa
     clc

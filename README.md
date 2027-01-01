@@ -125,6 +125,7 @@ Once booted in QEMU, the interactive shell accepts:
 | 11 | `A20` | Toggles and verifies the A20 address gate | [+] Safe |
 | 12 | `SMBIOS` | Searches F0000-FFFFF for an SMBIOS entry point | [+] Safe |
 | 13 | `ACPI` | Searches EBDA and BIOS area for the ACPI RSDP | [+] Safe |
+| 14 | `PIC/PIT` | Reads 8259 PIC masks and 8254 PIT counters | [+] Safe |
 
 **Payload arguments** — use `sel <n> <arg>` before `run`:
 

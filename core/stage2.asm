@@ -1777,7 +1777,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 13], 0x01
 
-    mov     word [payload_count], 14
+    mov     si, str_pl_pit
+    mov     di, payload_names + 14 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 14], 0x01
+
+    mov     word [payload_count], 15
     popa
     pop     es
     ret
@@ -1838,6 +1843,15 @@ acpi_rsdt_hi        dw 0
 acpi_xsdt_lo        dd 0
 acpi_xsdt_hi        dd 0
 acpi_oem            times 8 db 0
+pit_irr             db 0
+pit_isr             db 0
+pit_imr             db 0
+pit_sirr            db 0
+pit_sisr            db 0
+pit_simr            db 0
+pit_ch0             dw 0
+pit_ch2             dw 0
+pit_port61          db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -2073,6 +2087,15 @@ str_acpi_oem_line   db "  OEM ID  : ", 0
 str_acpi_rsdt       db "  RSDT    : 0x", 0
 str_acpi_xsdt       db "  XSDT    : 0x", 0
 str_acpi_sum        db "  Checksum: ", 0
+str_pit_hdr         db "[PAYLOAD:PIC/PIT] Reading interrupt and timer state:", 0
+str_pit_m           db "  PIC M   : ", 0
+str_pit_s           db "  PIC S   : ", 0
+str_pit_imr         db "IMR=0x", 0
+str_pit_irr         db " IRR=0x", 0
+str_pit_isr         db " ISR=0x", 0
+str_pit_ch0         db "  PIT ch0 : count=0x", 0
+str_pit_ch2         db "  PIT ch2 : count=0x", 0
+str_pit_61          db "  Port 61 : 0x", 0
 str_empty           db 0
 str_poke_ok         db "[OK] wrote 0x", 0
 str_poke_at         db " <- 0x", 0
@@ -2101,6 +2124,7 @@ str_pl_ata          db "ATA        - ATA PIO identify probe", 0
 str_pl_a20          db "A20        - A20 gate toggle test", 0
 str_pl_smbios       db "SMBIOS     - SMBIOS entry point probe", 0
 str_pl_acpi         db "ACPI       - ACPI RSDP locator", 0
+str_pl_pit          db "PIC/PIT    - PIC and PIT state probe", 0
 
 cmd_run             db "RUN", 0
 cmd_list            db "LIST", 0
