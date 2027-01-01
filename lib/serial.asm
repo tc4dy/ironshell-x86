@@ -66,6 +66,22 @@ serial_putc:
     popa
     ret
 
+serial_try_getc:
+    push    dx
+    mov     dx, COM1_LSR
+    in      al, dx
+    test    al, 0x01
+    jz      .empty
+    mov     dx, COM1_DATA
+    in      al, dx
+    pop     dx
+    clc
+    ret
+.empty:
+    pop     dx
+    stc
+    ret
+
 serial_puts:
     pusha
     push    si

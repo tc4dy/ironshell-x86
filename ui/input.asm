@@ -41,6 +41,7 @@ input_clear:
 
 input_echo_char:
     pusha
+    call    serial_putc
     mov     ah, 0x0E
     mov     bh, 0
     mov     bl, 0x07
@@ -57,6 +58,12 @@ input_echo_backspace:
     int     0x10
     mov     al, 0x08
     int     0x10
+    mov     al, 0x08
+    call    serial_putc
+    mov     al, 0x20
+    call    serial_putc
+    mov     al, 0x08
+    call    serial_putc
     popa
     ret
 
@@ -67,6 +74,7 @@ input_echo_newline:
     int     0x10
     mov     al, 0x0A
     int     0x10
+    call    serial_newline
     popa
     ret
 
@@ -247,15 +255,39 @@ input_readline:
     mov     di, input_buf
 
 .key:
+    mov     ah, 0x01
+    int     0x16
+    jnz     .kbd_ready
+    call    serial_try_getc
+    jnc     .serial_ready
+    jmp     .key
+
+.kbd_ready:
     xor     ah, ah
     int     0x16
+    jmp     .handle
 
+.serial_ready:
+    cmp     al, 0x0A
+    je      .key
+    cmp     al, 0x7F
+    jne     .serial_ok
+    mov     al, 0x08
+.serial_ok:
+    xor     ah, ah
+
+.handle:
     cmp     al, 0x0D
     je      .enter
     cmp     al, 0x08
     je      .backspace
     cmp     al, 0x00
     je      .special
+
+    cmp     al, 0x20
+    jb      .key
+    cmp     al, 0x7E
+    ja      .key
 
     cmp     cx, INPUT_BUF_SIZE - 1
     jge     .key
