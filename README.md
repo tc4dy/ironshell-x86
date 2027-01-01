@@ -67,6 +67,7 @@ make              # Build all binaries and assemble disk image
 make run          # Launch in QEMU (terminal/curses mode)
 make run-sdl      # Launch in QEMU (SDL window)
 make debug        # Launch with GDB stub on port :1234
+make test         # Run the serial integration test suite
 make disasm       # Disassemble all binaries via ndisasm
 make clean        # Remove all build artifacts
 make check        # Verify required tools are installed

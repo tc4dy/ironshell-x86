@@ -14,6 +14,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - shell input accepts commands from com1 as well as the keyboard
 - the shell prompt is mirrored to com1 so serial sessions stay delimited
 - fixed an unbalanced es pop in the smbios payload
+- added a serial integration test suite and a make test target
 - poke fill and loadhex commands write bytes into physical memory
 - sandbox stats and log commands expose counters and recorded violations
 - sandbox scan now records io port access and blocks more privileged opcodes

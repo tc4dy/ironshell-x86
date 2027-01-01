@@ -1,0 +1,246 @@
+import os
+import select
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IMAGE = os.path.join(ROOT, "ironshell.img")
+QEMU = "qemu-system-i386"
+
+
+class Machine:
+    def __init__(self):
+        self.sock_path = os.path.join(tempfile.gettempdir(), "ironshell-test-%d.sock" % os.getpid())
+        if os.path.exists(self.sock_path):
+            os.unlink(self.sock_path)
+        self.proc = subprocess.Popen(
+            [
+                QEMU,
+                "-drive",
+                "format=raw,file=%s" % IMAGE,
+                "-m",
+                "4M",
+                "-cpu",
+                "pentium",
+                "-no-reboot",
+                "-display",
+                "none",
+                "-monitor",
+                "none",
+                "-serial",
+                "unix:%s,server,nowait" % self.sock_path,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        deadline = time.time() + 5.0
+        while not os.path.exists(self.sock_path):
+            if self.proc.poll() is not None or time.time() > deadline:
+                raise RuntimeError("qemu failed to start")
+            time.sleep(0.02)
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.connect(self.sock_path)
+        self.sock.setblocking(False)
+        self.buffer = b""
+        self.wait_for(b"[A20]", 6.0)
+        if b"sx-sandbox> " not in self.buffer:
+            self.wait_for(b"sx-sandbox> ", 3.0)
+        self.boot_output = self.buffer.decode("latin1")
+        self.buffer = b""
+        self.idle(0.05, 0.2)
+
+    def read(self, timeout):
+        end = time.time() + timeout
+        data = b""
+        while time.time() < end:
+            ready, _, _ = select.select([self.sock], [], [], 0.01)
+            if not ready:
+                continue
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+        return data
+
+    def wait_for(self, needle, timeout):
+        end = time.time() + timeout
+        while time.time() < end:
+            self.buffer += self.read(0.05)
+            if needle in self.buffer:
+                return self.buffer
+        raise AssertionError("timeout waiting for %r in %r" % (needle, self.buffer[-400:]))
+
+    def idle(self, quiet=0.15, limit=3.0):
+        end = time.time() + limit
+        last = time.time()
+        while time.time() < end:
+            ready, _, _ = select.select([self.sock], [], [], 0.02)
+            if ready:
+                chunk = self.sock.recv(65536)
+                if not chunk:
+                    break
+                self.buffer += chunk
+                last = time.time()
+            elif time.time() - last >= quiet:
+                break
+        out = self.buffer.decode("latin1")
+        self.buffer = b""
+        return out
+
+    def send(self, text, quiet=0.15, limit=5.0):
+        self.buffer = b""
+        self.sock.sendall((text + "\r").encode("ascii"))
+        self.wait_for(b"sx-sandbox> ", limit)
+        out = self.buffer.decode("latin1")
+        self.buffer = b""
+        out += self.idle(quiet, 0.3)
+        return out
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+        try:
+            self.proc.terminate()
+            self.proc.wait(timeout=2)
+        except Exception:
+            self.proc.kill()
+        if os.path.exists(self.sock_path):
+            os.unlink(self.sock_path)
+
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def run_tests():
+    machine = Machine()
+    results = []
+    try:
+        check("[CPUID]" in machine.boot_output or "[A20]" in machine.boot_output, "boot environment checks missing")
+
+        out = machine.send("sandbox policy")
+        check("Active policy: 1 - block dangerous" in out, out)
+
+        out = machine.send("sandbox score")
+        check("score: 100 / 100" in out, out)
+
+        machine.send("sel 3")
+        out = machine.send("run")
+        check("Sandbox blocked payload before execution" in out, out)
+
+        out = machine.send("sandbox stats")
+        check("violations 1 execs 0" in out, out)
+
+        out = machine.send("sandbox log")
+        check("DANGEROUS" in out, out)
+
+        machine.send("sandbox policy 0")
+        out = machine.send("run")
+        check("Stack integrity: PASS" in out, out)
+
+        out = machine.send("sandbox reset")
+        check("Sandbox state reset" in out, out)
+
+        machine.send("poke a000 cb")
+        out = machine.send("dump a000")
+        check("A000: CB" in out, out)
+
+        machine.send("fill a010 41 4")
+        out = machine.send("dump a010")
+        check("A010: 41 41 41 41" in out, out)
+
+        machine.send("loadhex a020 b8341289e5")
+        out = machine.send("disasm a020 2")
+        check("0xA020: mov ax, 0x1234" in out, out)
+        check("0xA023: mov bp, sp" in out, out)
+
+        out = machine.send("sandbox policy 1")
+        machine.send("sel 0")
+        out = machine.send("run")
+        check("Returned cleanly" in out, out)
+
+        machine.send("sel 1")
+        out = machine.send("run")
+        check("BDA memory region" in out, out)
+
+        machine.send("sel 2 03F8")
+        out = machine.send("run")
+        check("PORT 0x03F8" in out, out)
+
+        machine.send("sel 4")
+        out = machine.send("run")
+        check("NXPROBE" in out and "not enforced" in out, out)
+
+        machine.send("sel 5")
+        out = machine.send("run")
+        check("PAYLOAD:CPUINFO" in out and ("Brand  :" in out or "Brand string" in out), out)
+
+        machine.send("sel 6 8")
+        out = machine.send("run")
+        check("VEC[0x00]" in out, out)
+
+        machine.send("sel 7")
+        out = machine.send("run")
+        check("E820 entries found" in out or "conventional" in out, out)
+
+        machine.send("sel 8")
+        out = machine.send("run")
+        check("Date   :" in out and "Time   :" in out, out)
+
+        machine.send("sel 9")
+        out = machine.send("run")
+        check("PCI 00:" in out and "class" in out, out)
+
+        machine.send("sel 10")
+        out = machine.send("run")
+        check("Model  :" in out and "LBA28" in out, out)
+
+        machine.send("sel 11")
+        out = machine.send("run")
+        check("Current :" in out and "Final   :" in out, out)
+
+        machine.send("sel 12")
+        out = machine.send("run")
+        check("Anchor  :" in out or "No SMBIOS" in out, out)
+
+        machine.send("sel 13")
+        out = machine.send("run")
+        check("Revision:" in out or "not found" in out, out)
+
+        machine.send("sel 14")
+        out = machine.send("run")
+        check("PIC M   :" in out and "PIT ch0" in out, out)
+
+        machine.send("theme 3")
+        out = machine.send("themes")
+        check("HACKER" in out, out)
+        machine.send("theme 1")
+
+        machine.send("filter 0")
+        out = machine.send("filters")
+        check("ALL" in out and "ERROR" in out, out)
+
+        out = machine.send("bogus")
+        check("Unknown command" in out, out)
+        out = machine.send("errors")
+        check("Invalid argument" in out, out)
+
+        results.append("all serial test cases passed")
+    finally:
+        machine.close()
+    for line in results:
+        print(line)
+
+
+if __name__ == "__main__":
+    try:
+        run_tests()
+    except AssertionError as exc:
+        print("FAIL:", exc)
+        sys.exit(1)

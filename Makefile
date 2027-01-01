@@ -137,6 +137,10 @@ debug: $(IMAGE)
 	@printf '          gdb -ex "target remote :1234" -ex "set architecture i8086"\n'
 	@$(QEMU) -drive format=raw,file=$(IMAGE) -m 4M -cpu pentium -no-reboot -display curses -s -S
 
+test: $(IMAGE)
+	@printf '  [TEST]  Running serial integration tests...\n'
+	@python3 tests/run_tests.py
+
 disasm: $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM)
 	@printf '\n=== STAGE1 (0x7C00) ===\n'
 	@$(NDISASM) -b 16 -o 0x7C00 $(STAGE1)
@@ -157,4 +161,4 @@ clean:
 	@rm -f $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) $(IMAGE)
 	@printf '  [OK]    Clean complete.\n'
 
-.PHONY: all check run run-sdl debug disasm clean
+.PHONY: all check run run-sdl debug test disasm clean
