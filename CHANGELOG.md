@@ -4,6 +4,13 @@ all notable changes to ironshell-x86 are documented in this file.
 
 ---
 
+## [unreleased]
+
+### added
+
+- sandbox command now accepts policy score and reset subcommands
+- policy changes and score resets are reported in the execution log
+
 ## [2.1.8] - current
 
 this release was mostly about fixing structural issues and hardening the sandbox environment. the old code was getting too big in single files and memory blocks were overlapping. we split everything up to enforce strict boundaries between subsystems.

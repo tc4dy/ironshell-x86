@@ -83,6 +83,9 @@ Once booted in QEMU, the interactive shell accepts:
 | `sel <n> [arg]` | Select a payload by index; optional runtime argument |
 | `run` | Execute the currently selected payload through the sandbox |
 | `sandbox` | Re-run all sandbox environment checks |
+| `sandbox policy [0-3]` | Show or change the active sandbox policy |
+| `sandbox score` | Show the current sandbox integrity score |
+| `sandbox reset` | Reset policy, score, counters and sandbox state |
 | `dump <hex>` | Hexdump 32 bytes at a given memory address |
 | `info` | Display system memory layout and load addresses |
 | `clear` | Clear the execution log panel |

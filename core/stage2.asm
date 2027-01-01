@@ -224,7 +224,7 @@ dispatch_cmd:
     jz      .select
 
     mov     di, cmd_sandbox
-    call    strcmp_ci
+    call    strcmp_pfx
     jz      .sandbox
 
     mov     di, cmd_dump
@@ -269,7 +269,7 @@ dispatch_cmd:
             jmp .done
 .select:    call cmd_select
             jmp .done
-.sandbox:   call run_env_checks
+.sandbox:   call sandbox_command
             jmp .done
 .dump:      call cmd_hexdump
             jmp .done
@@ -405,6 +405,148 @@ sandbox_pre:
 
 sandbox_post:
     call    far [cs:sandbox_post_ptr]
+    ret
+
+sandbox_set_policy_cmd:
+    call    far [cs:sandbox_set_ptr]
+    ret
+
+sandbox_get_policy_cmd:
+    call    far [cs:sandbox_get_ptr]
+    ret
+
+sandbox_get_score_cmd:
+    call    far [cs:sandbox_score_ptr]
+    ret
+
+sandbox_reset_cmd:
+    call    far [cs:sandbox_reset_ptr]
+    ret
+
+sandbox_command:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .checks
+
+    mov     di, sub_policy
+    call    strcmp_pfx
+    jz      .policy
+
+    mov     di, sub_score
+    call    strcmp_pfx
+    jz      .score
+
+    mov     di, sub_reset
+    call    strcmp_pfx
+    jz      .reset
+
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_err_sandbox_sub
+    call    log_error_msg
+    jmp     .done
+
+.checks:
+    call    run_env_checks
+    jmp     .done
+.policy:
+    call    cmd_sandbox_policy
+    jmp     .done
+.score:
+    call    cmd_sandbox_score
+    jmp     .done
+.reset:
+    call    cmd_sandbox_reset
+    jmp     .done
+
+.done:
+    popa
+    ret
+
+cmd_sandbox_policy:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .show
+    call    parse_decimal_si
+    jc      .bad
+    cmp     ax, POLICY_LOCKDOWN
+    ja      .bad
+    call    sandbox_set_policy_cmd
+    jc      .bad
+    mov     si, str_policy_ok
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+.show:
+    mov     si, str_policy_hdr
+    call    log_partial
+    call    sandbox_get_policy_cmd
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_policy_sep
+    call    log_partial
+    call    sandbox_policy_name
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    popa
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_err_policy
+    call    log_error_msg
+    popa
+    ret
+
+cmd_sandbox_score:
+    pusha
+    mov     si, str_score_hdr
+    call    log_partial
+    call    sandbox_get_score_cmd
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_score_suffix
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    popa
+    ret
+
+cmd_sandbox_reset:
+    pusha
+    call    sandbox_reset_cmd
+    mov     si, str_reset_ok
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    ret
+
+sandbox_policy_name:
+    cmp     al, POLICY_ALLOW_ALL
+    je      .allow
+    cmp     al, POLICY_BLOCK_DANGER
+    je      .block
+    cmp     al, POLICY_AUDIT_ONLY
+    je      .audit
+    cmp     al, POLICY_LOCKDOWN
+    je      .lockdown
+    mov     si, str_policy_unknown
+    ret
+.allow:
+    mov     si, str_policy_0
+    ret
+.block:
+    mov     si, str_policy_1
+    ret
+.audit:
+    mov     si, str_policy_2
+    ret
+.lockdown:
+    mov     si, str_policy_3
     ret
 
 theme_set_selected:
@@ -1247,6 +1389,10 @@ th_status           db COL_STATUS
 
 sandbox_entry_ptr   dw SANDBOX_ORG + 0, 0x0000
 sandbox_post_ptr    dw SANDBOX_ORG + 3, 0x0000
+sandbox_set_ptr     dw SANDBOX_ORG + 6, 0x0000
+sandbox_get_ptr     dw SANDBOX_ORG + 9, 0x0000
+sandbox_score_ptr   dw SANDBOX_ORG + 12, 0x0000
+sandbox_reset_ptr   dw SANDBOX_ORG + 15, 0x0000
 shellcode_ptr       dw SHELLCODE_BASE, 0x0000
 theme_set_ptr       dw THEME_ORG + 0, 0x0000
 theme_copy_ptr      dw THEME_ORG + 42, 0x0000
@@ -1288,7 +1434,7 @@ str_help_hdr        db "[HELP] Command Reference:", 0
 str_help_run        db "  run              Run selected payload via sandbox", 0
 str_help_list       db "  list             List all available payload modules", 0
 str_help_sel        db "  sel <n> [arg]    Select payload, optional argument", 0
-str_help_sandbox    db "  sandbox          Re-run environment security checks", 0
+str_help_sandbox    db "  sandbox policy n|score|reset  Sandbox controls", 0
 str_help_dump       db "  dump <hex>       Hexdump 32 bytes at hex address", 0
 str_help_info       db "  info             Display memory and module layout", 0
 str_help_clear      db "  clear            Clear the execution log panel", 0
@@ -1303,6 +1449,19 @@ str_err_oob         db "[ERR] Index out of range.", 0
 str_err_bad_addr    db "[ERR] Invalid address. Use hex: dump 7c00", 0
 str_err_theme       db "[ERR] Invalid theme. Use: theme <1-5>", 0
 str_err_filter      db "[ERR] Invalid filter. Use: filter <0-5>", 0
+str_policy_hdr      db "[POLICY] Active policy: ", 0
+str_policy_sep      db " - ", 0
+str_policy_0        db "allow all", 0
+str_policy_1        db "block dangerous", 0
+str_policy_2        db "audit only", 0
+str_policy_3        db "lockdown", 0
+str_policy_unknown  db "unknown", 0
+str_policy_ok       db "[OK] Sandbox policy updated.", 0
+str_err_policy      db "[ERR] Invalid policy. Use: sandbox policy <0-3>", 0
+str_err_sandbox_sub db "[ERR] Use: sandbox [policy|score|reset]", 0
+str_score_hdr       db "[SCORE] Sandbox integrity score: ", 0
+str_score_suffix    db " / 100", 0
+str_reset_ok        db "[OK] Sandbox policy, score and logs reset.", 0
 str_theme_ok        db "[OK] Theme applied. Screen redrawn.", 0
 str_filter_ok       db "[OK] Log filter updated.", 0
 str_themes_hdr      db "[THEMES] Available color themes:", 0
@@ -1400,5 +1559,8 @@ cmd_filter          db "FILTER", 0
 cmd_themes          db "THEMES", 0
 cmd_filters         db "FILTERS", 0
 cmd_errors          db "ERRORS", 0
+sub_policy          db "POLICY", 0
+sub_score           db "SCORE", 0
+sub_reset           db "RESET", 0
 
 times STAGE2_MAX_BYTES - ($ - $$) db 0
