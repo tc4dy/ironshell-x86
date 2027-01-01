@@ -9,6 +9,7 @@ jmp     stage2_main
 %include "config/policies.asm"
 %include "lib/string.asm"
 %include "lib/math.asm"
+%include "lib/serial.asm"
 %include "ui/screen.asm"
 %include "ui/log.asm"
 %include "ui/input.asm"
@@ -29,6 +30,7 @@ stage2_main:
     mov     [engine_drive], dl
     mov     word [last_error], ERR_NONE
 
+    call    serial_init
     call    theme_init_defaults
     call    init_payloads
     call    log_init
@@ -1135,6 +1137,7 @@ log_colored:
     dec     di
     mov     [log_colors + di], bl
     mov     byte [log_open], 0
+    call    serial_mirror_last_line
     call    ui_redraw_log_panel
     popa
     ret
@@ -1164,8 +1167,49 @@ emit_newline:
     mov     bl, LOG_SLOT_NORMAL
     mov     [log_colors + di], bl
     mov     byte [log_open], 0
+    call    serial_mirror_last_line
 .redraw:
     call    ui_redraw_log_panel
+    popa
+    ret
+
+serial_mirror_last_line:
+    pusha
+    mov     ax, [log_line_count]
+    test    ax, ax
+    jz      .done
+    dec     ax
+    mov     bx, LOG_LINE_LEN
+    mul     bx
+    mov     si, log_buf
+    add     si, ax
+    mov     di, si
+    mov     cx, LOG_LINE_LEN - 1
+.find_end:
+    cmp     byte [di], 0
+    je      .trim
+    inc     di
+    loop    .find_end
+.trim:
+    cmp     di, si
+    je      .newline
+    cmp     byte [di - 1], ' '
+    jne     .emit
+    dec     di
+    jmp     .trim
+.emit:
+    mov     cx, di
+    sub     cx, si
+.print:
+    test    cx, cx
+    jz      .newline
+    lodsb
+    call    serial_putc
+    dec     cx
+    jmp     .print
+.newline:
+    call    serial_newline
+.done:
     popa
     ret
 

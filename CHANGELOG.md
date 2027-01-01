@@ -10,6 +10,7 @@ all notable changes to ironshell-x86 are documented in this file.
 
 - sandbox command now accepts policy score and reset subcommands
 - policy changes and score resets are reported in the execution log
+- execution log lines are mirrored to com1 for headless debugging
 
 ## [2.1.8] - current
 
