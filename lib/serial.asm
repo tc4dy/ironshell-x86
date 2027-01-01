@@ -52,16 +52,19 @@ serial_putc:
     mov     bl, al
 
     mov     dx, COM1_LSR
+    mov     cx, 0xFFFF
 
 .wait_tx:
     in      al, dx
     test    al, 0x20
-    jz      .wait_tx
-
+    jnz     .send
+    loop    .wait_tx
+    jmp     .done
+.send:
     mov     dx, COM1_DATA
     mov     al, bl
     out     dx, al
-
+.done:
     pop     dx
     popa
     ret
