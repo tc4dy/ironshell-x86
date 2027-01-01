@@ -246,6 +246,12 @@ def run_tests():
         out = machine.send("ls")
         check("HELLO.TXT" in out and "RET.BIN" in out, out)
 
+        out = machine.send("cat hello.txt")
+        check("hello from ironshell fat12" in out, out)
+
+        out = machine.send("cat missing.txt")
+        check("File not found" in out, out)
+
         results.append("all serial test cases passed")
     finally:
         machine.close()

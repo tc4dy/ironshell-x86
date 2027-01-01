@@ -23,6 +23,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - disk image now carries a fat12 bpb and reserved boot and module sectors
 - added fat12 sector reads and an ls command for the root directory
 - build now places sample HELLO.TXT and RET.BIN files in the fat12 root
+- added a cat command that follows fat12 cluster chains and prints text files
 - poke fill and loadhex commands write bytes into physical memory
 - sandbox stats and log commands expose counters and recorded violations
 - sandbox scan now records io port access and blocks more privileged opcodes
