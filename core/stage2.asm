@@ -1767,7 +1767,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 11], 0x01
 
-    mov     word [payload_count], 12
+    mov     si, str_pl_smbios
+    mov     di, payload_names + 12 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 12], 0x01
+
+    mov     word [payload_count], 13
     popa
     pop     es
     ret
@@ -1809,6 +1814,15 @@ pci_subclass        db 0
 ata_buf             times 512 db 0
 ata_text            times 48 db 0
 a20_orig            db 0
+smbios_kind         db 0
+smbios_seg          dw 0
+smbios_off          dw 0
+smbios_major        db 0
+smbios_minor        db 0
+smbios_len          dw 0
+smbios_addr_lo      dw 0
+smbios_addr_hi      dw 0
+smbios_checksum_ok  db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -2025,6 +2039,17 @@ str_a20_en          db "ENABLED", 0
 str_a20_dis         db "DISABLED", 0
 str_a20_ok          db "OK", 0
 str_a20_nochange    db "no change", 0
+str_smbios_hdr      db "[PAYLOAD:SMBIOS] Searching for SMBIOS entry point:", 0
+str_smbios_none     db "[SMBIOS] No SMBIOS entry point found.", 0
+str_smbios_anchor   db "  Anchor  : ", 0
+str_smbios_sm       db "_SM_", 0
+str_smbios_sm3      db "_SM3_", 0
+str_smbios_at       db " at ", 0
+str_smbios_ver      db "  Version : ", 0
+str_smbios_table    db "  Table   : 0x", 0
+str_smbios_length   db "  Length  : 0x", 0
+str_smbios_sum      db "  Checksum: ", 0
+str_smbios_bad      db "BAD", 0
 str_empty           db 0
 str_poke_ok         db "[OK] wrote 0x", 0
 str_poke_at         db " <- 0x", 0
@@ -2051,6 +2076,7 @@ str_pl_cmos         db "CMOS       - CMOS real time clock", 0
 str_pl_pci          db "PCI        - PCI configuration scanner", 0
 str_pl_ata          db "ATA        - ATA PIO identify probe", 0
 str_pl_a20          db "A20        - A20 gate toggle test", 0
+str_pl_smbios       db "SMBIOS     - SMBIOS entry point probe", 0
 
 cmd_run             db "RUN", 0
 cmd_list            db "LIST", 0

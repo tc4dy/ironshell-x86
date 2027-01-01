@@ -14,7 +14,7 @@ EXEC_FLAG_IO_ACCESS     equ 0x08
 SCAN_DEPTH_MIN          equ 128
 SCAN_DEPTH_MAX          equ 512
 
-MAX_PAYLOADS            equ 12
+MAX_PAYLOADS            equ 16
 PAYLOAD_NAME_LEN        equ 48
 PAYLOAD_ARG_LEN         equ 64
 

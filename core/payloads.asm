@@ -29,6 +29,8 @@ payload_dispatch:
     je      payload_ata
     cmp     ax, 11
     je      payload_a20
+    cmp     ax, 12
+    je      payload_smbios
     stc
     ret
 
@@ -1072,6 +1074,165 @@ payload_a20:
     call    log_partial
     pop     si
     mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    popa
+    clc
+    ret
+
+payload_smbios:
+    pusha
+    push    es
+    mov     si, str_smbios_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     ax, 0xF000
+    mov     es, ax
+    xor     bx, bx
+    mov     cx, 0x1000
+.scan:
+    cmp     word [es:bx], 0x535F
+    jne     .next
+    cmp     word [es:bx + 2], 0x5F4D
+    je      .found2
+    cmp     word [es:bx + 2], 0x334D
+    jne     .next
+    cmp     byte [es:bx + 4], 0x5F
+    je      .found3
+.next:
+    add     bx, 16
+    loop    .scan
+    pop     es
+    mov     si, str_smbios_none
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+    popa
+    clc
+    ret
+.found2:
+    mov     byte [smbios_kind], 2
+    jmp     .found
+.found3:
+    mov     byte [smbios_kind], 3
+.found:
+    mov     word [smbios_seg], 0xF000
+    mov     [smbios_off], bx
+    pop     es
+
+    mov     ax, [smbios_seg]
+    mov     es, ax
+    mov     bx, [smbios_off]
+    cmp     byte [smbios_kind], 2
+    jne     .parse3
+    mov     al, [es:bx + 6]
+    mov     [smbios_major], al
+    mov     al, [es:bx + 7]
+    mov     [smbios_minor], al
+    mov     ax, [es:bx + 0x16]
+    mov     [smbios_len], ax
+    mov     ax, [es:bx + 0x18]
+    mov     [smbios_addr_lo], ax
+    mov     ax, [es:bx + 0x1A]
+    mov     [smbios_addr_hi], ax
+    mov     cl, [es:bx + 5]
+    jmp     .checksum
+.parse3:
+    mov     al, [es:bx + 7]
+    mov     [smbios_major], al
+    mov     al, [es:bx + 8]
+    mov     [smbios_minor], al
+    mov     ax, [es:bx + 0x0C]
+    mov     [smbios_len], ax
+    mov     ax, [es:bx + 0x10]
+    mov     [smbios_addr_lo], ax
+    mov     ax, [es:bx + 0x12]
+    mov     [smbios_addr_hi], ax
+    mov     cl, [es:bx + 6]
+.checksum:
+    xor     ch, ch
+    xor     dl, dl
+    mov     si, bx
+.sum_loop:
+    test    cx, cx
+    jz      .sum_done
+    mov     al, [es:si]
+    add     dl, al
+    inc     si
+    dec     cx
+    jmp     .sum_loop
+.sum_done:
+    mov     byte [smbios_checksum_ok], 0
+    test    dl, dl
+    jnz     .sum_out
+    mov     byte [smbios_checksum_ok], 1
+.sum_out:
+    pop     es
+
+    mov     si, str_smbios_anchor
+    call    log_partial
+    cmp     byte [smbios_kind], 2
+    jne     .anchor3
+    mov     si, str_smbios_sm
+    jmp     .anchor_go
+.anchor3:
+    mov     si, str_smbios_sm3
+.anchor_go:
+    call    log_partial
+    mov     si, str_smbios_at
+    call    log_partial
+    mov     ax, [smbios_seg]
+    call    emit_hex_word
+    mov     si, str_pci_colon
+    call    log_partial
+    mov     ax, [smbios_off]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_smbios_ver
+    call    log_partial
+    mov     al, [smbios_major]
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_pci_dot
+    call    log_partial
+    mov     al, [smbios_minor]
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_smbios_table
+    call    log_partial
+    mov     ax, [smbios_addr_hi]
+    call    emit_hex_word
+    mov     ax, [smbios_addr_lo]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_smbios_length
+    call    log_partial
+    mov     ax, [smbios_len]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_smbios_sum
+    call    log_partial
+    cmp     byte [smbios_checksum_ok], 0
+    je      .sum_bad
+    mov     si, str_a20_ok
+    mov     bl, LOG_SLOT_SUCCESS
+    jmp     .sum_print
+.sum_bad:
+    mov     si, str_smbios_bad
+    mov     bl, LOG_SLOT_WARN
+.sum_print:
     call    log_colored
     popa
     clc

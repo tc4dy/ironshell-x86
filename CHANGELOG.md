@@ -20,6 +20,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - added a pci payload that scans configuration space and lists devices
 - added an ata payload that reads model serial and lba fields with identify
 - added an a20 payload that toggles the gate and reports wrap around state
+- added an smbios payload that locates and validates the entry point
 - expanded the stage2 load region to 64k and moved following modules to new lba sectors
 - ivt snapshot and restore preserve the caller interrupt flag state
 
