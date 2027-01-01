@@ -1,5 +1,6 @@
 import os
 import select
+import shutil
 import socket
 import subprocess
 import sys
@@ -14,13 +15,17 @@ QEMU = "qemu-system-i386"
 class Machine:
     def __init__(self):
         self.sock_path = os.path.join(tempfile.gettempdir(), "ironshell-test-%d.sock" % os.getpid())
+        self.image_path = os.path.join(tempfile.gettempdir(), "ironshell-test-%d.img" % os.getpid())
         if os.path.exists(self.sock_path):
             os.unlink(self.sock_path)
+        if os.path.exists(self.image_path):
+            os.unlink(self.image_path)
+        shutil.copyfile(IMAGE, self.image_path)
         self.proc = subprocess.Popen(
             [
                 QEMU,
                 "-drive",
-                "format=raw,file=%s" % IMAGE,
+                "format=raw,file=%s" % self.image_path,
                 "-m",
                 "4M",
                 "-cpu",
@@ -111,6 +116,8 @@ class Machine:
             self.proc.kill()
         if os.path.exists(self.sock_path):
             os.unlink(self.sock_path)
+        if os.path.exists(self.image_path):
+            os.unlink(self.image_path)
 
 
 def check(condition, message):
@@ -266,6 +273,15 @@ def run_tests():
         check("loaded 4 bytes from RET.BIN" in out, out)
         out = machine.send("disasm a000 2")
         check("mov ax, 0x1234" in out and "retf" in out, out)
+
+        out = machine.send("save out.bin a000 4")
+        check("saved 4 bytes as OUT.BIN" in out, out)
+        out = machine.send("ls")
+        check("OUT.BIN" in out, out)
+        out = machine.send("load out.bin")
+        check("loaded 4 bytes from OUT.BIN" in out, out)
+        out = machine.send("save out.bin a000 4")
+        check("already exists" in out, out)
 
         results.append("all serial test cases passed")
     finally:

@@ -622,6 +622,399 @@ fat_cmd_load:
     popa
     ret
 
+fat_write_sector:
+    pusha
+    push    ds
+    push    es
+    mov     si, ax
+    mov     di, bx
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    mov     [fat_dap_lba], si
+    mov     [fat_dap_off], di
+    mov     word [fat_dap_seg], STAGE2_SEG
+    mov     byte [fat_retry], 3
+.retry:
+    mov     ah, 0x43
+    mov     dl, [engine_drive]
+    mov     si, fat_dap
+    int     0x13
+    jnc     .ok
+    xor     ah, ah
+    mov     dl, [engine_drive]
+    int     0x13
+    dec     byte [fat_retry]
+    jnz     .retry
+    pop     es
+    pop     ds
+    popa
+    stc
+    ret
+.ok:
+    pop     es
+    pop     ds
+    popa
+    clc
+    ret
+
+fat_table_get:
+    push    bx
+    push    dx
+    mov     dx, ax
+    mov     bx, ax
+    shr     bx, 1
+    add     bx, ax
+    mov     ax, [fat_table + bx]
+    test    dx, 1
+    jnz     .odd
+    and     ax, 0x0FFF
+    jmp     .done
+.odd:
+    shr     ax, 4
+    and     ax, 0x0FFF
+.done:
+    pop     dx
+    pop     bx
+    ret
+
+fat_table_set:
+    push    ax
+    push    bx
+    push    cx
+    push    dx
+    push    si
+    mov     dx, ax
+    mov     si, ax
+    shr     si, 1
+    add     si, ax
+    test    dx, 1
+    jnz     .odd
+    mov     al, bl
+    mov     [fat_table + si], al
+    mov     al, bh
+    and     al, 0x0F
+    mov     ah, [fat_table + si + 1]
+    and     ah, 0xF0
+    or      al, ah
+    mov     [fat_table + si + 1], al
+    jmp     .done
+.odd:
+    mov     al, bl
+    mov     ah, al
+    and     al, 0x0F
+    shl     al, 4
+    mov     dl, [fat_table + si]
+    and     dl, 0x0F
+    or      al, dl
+    mov     [fat_table + si], al
+    shr     ah, 4
+    mov     al, bh
+    shl     al, 4
+    or      al, ah
+    mov     [fat_table + si + 1], al
+.done:
+    pop     si
+    pop     dx
+    pop     cx
+    pop     bx
+    pop     ax
+    ret
+
+fat_cmd_save:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    fat_parse_input_name
+.skip_name:
+    cmp     byte [si], 0
+    je      .usage
+    cmp     byte [si], ' '
+    je      .name_done
+    inc     si
+    jmp     .skip_name
+.name_done:
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .usage
+    mov     [fat_save_addr], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    parse_decimal_si
+    jc      .usage
+    test    ax, ax
+    jz      .usage
+    cmp     ax, 4096
+    ja      .toolarge
+    mov     [fat_save_len], ax
+    mov     bx, [fat_save_addr]
+    add     ax, bx
+    jnc     .addr_ok
+    cmp     ax, 0
+    jne     .bad_range
+.addr_ok:
+    call    fat_find_entry
+    jnc     .exists
+
+    mov     word [fat_sec], 0
+.load_fat:
+    cmp     word [fat_sec], FAT_SECTORS
+    jae     .alloc
+    mov     ax, FAT_RESERVED_SECTORS
+    add     ax, [fat_sec]
+    mov     bx, fat_table
+    mov     cx, [fat_sec]
+    shl     cx, 9
+    add     bx, cx
+    call    fat_read_sector
+    jc      .readerr
+    inc     word [fat_sec]
+    jmp     .load_fat
+
+.alloc:
+    mov     ax, [fat_save_len]
+    add     ax, 511
+    shr     ax, 9
+    mov     [fat_need], ax
+    mov     word [fat_alloc_count], 0
+    mov     word [fat_scan], 2
+.scan:
+    mov     cx, [fat_alloc_count]
+    cmp     cx, [fat_need]
+    jae     .alloc_done
+    mov     ax, [fat_scan]
+    cmp     ax, FAT_TOTAL_SECTORS - FAT_DATA_LBA + 2
+    jae     .full
+    call    fat_table_get
+    test    ax, ax
+    jnz     .next_cluster
+    mov     bx, [fat_alloc_count]
+    shl     bx, 1
+    mov     ax, [fat_scan]
+    mov     [fat_alloc + bx], ax
+    inc     word [fat_alloc_count]
+.next_cluster:
+    inc     word [fat_scan]
+    jmp     .scan
+
+.alloc_done:
+    mov     cx, 0
+.chain:
+    cmp     cx, [fat_alloc_count]
+    jae     .write_data
+    mov     bx, cx
+    shl     bx, 1
+    mov     ax, [fat_alloc + bx]
+    mov     bx, cx
+    inc     bx
+    cmp     bx, [fat_alloc_count]
+    jae     .last_cluster
+    shl     bx, 1
+    mov     bx, [fat_alloc + bx]
+    jmp     .set_entry
+.last_cluster:
+    mov     bx, 0x0FFF
+.set_entry:
+    call    fat_table_set
+    inc     cx
+    jmp     .chain
+
+.write_data:
+    mov     word [fat_save_idx], 0
+    mov     ax, [fat_save_len]
+    mov     [fat_save_rem], ax
+    mov     ax, [fat_save_addr]
+    mov     [fat_save_ptr], ax
+.wloop:
+    cmp     word [fat_save_rem], 0
+    je      .write_fat
+    mov     bx, [fat_save_idx]
+    shl     bx, 1
+    mov     ax, [fat_alloc + bx]
+    sub     ax, 2
+    add     ax, FAT_DATA_LBA
+    mov     [fat_save_lba], ax
+    push    es
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, fat_buf
+    mov     cx, 512
+    xor     al, al
+    cld
+    rep     stosb
+    xor     ax, ax
+    mov     es, ax
+    mov     si, [fat_save_ptr]
+    mov     di, fat_buf
+    mov     cx, [fat_save_rem]
+    cmp     cx, 512
+    jbe     .copy_len
+    mov     cx, 512
+.copy_len:
+    mov     [fat_chunk], cx
+.copy_loop:
+    mov     al, [es:si]
+    mov     [di], al
+    inc     si
+    inc     di
+    dec     cx
+    jnz     .copy_loop
+    pop     es
+    mov     ax, [fat_save_ptr]
+    add     ax, [fat_chunk]
+    mov     [fat_save_ptr], ax
+    mov     ax, [fat_save_rem]
+    sub     ax, [fat_chunk]
+    mov     [fat_save_rem], ax
+    mov     ax, [fat_save_lba]
+    mov     bx, fat_buf
+    call    fat_write_sector
+    jc      .writeerr
+    inc     word [fat_save_idx]
+    jmp     .wloop
+
+.write_fat:
+    mov     word [fat_sec], 0
+.sync_fat:
+    cmp     word [fat_sec], FAT_SECTORS
+    jae     .write_root
+    mov     bx, fat_table
+    mov     cx, [fat_sec]
+    shl     cx, 9
+    add     bx, cx
+    mov     ax, FAT_RESERVED_SECTORS
+    add     ax, [fat_sec]
+    call    fat_write_sector
+    jc      .writeerr
+    mov     bx, fat_table
+    mov     cx, [fat_sec]
+    shl     cx, 9
+    add     bx, cx
+    mov     ax, FAT_RESERVED_SECTORS + FAT_SECTORS
+    add     ax, [fat_sec]
+    call    fat_write_sector
+    jc      .writeerr
+    inc     word [fat_sec]
+    jmp     .sync_fat
+
+.write_root:
+    mov     word [fat_sec], 0
+.root_loop:
+    cmp     word [fat_sec], FAT_ROOT_SECTORS
+    jae     .root_full
+    mov     ax, FAT_ROOT_LBA
+    add     ax, [fat_sec]
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .readerr
+    mov     word [fat_off], 0
+.root_entry:
+    cmp     word [fat_off], 512
+    jae     .root_next
+    mov     bx, [fat_off]
+    cmp     byte [fat_buf + bx], 0
+    je      .root_free
+    cmp     byte [fat_buf + bx], 0xE5
+    je      .root_free
+    add     word [fat_off], 32
+    jmp     .root_entry
+.root_free:
+    mov     di, fat_buf
+    add     di, [fat_off]
+    mov     cx, 32
+    xor     al, al
+.clear_entry:
+    mov     [di], al
+    inc     di
+    dec     cx
+    jnz     .clear_entry
+    mov     di, fat_buf
+    add     di, [fat_off]
+    mov     si, fat_namebuf
+    mov     cx, 11
+.copy_name:
+    mov     al, [si]
+    mov     [di], al
+    inc     si
+    inc     di
+    dec     cx
+    jnz     .copy_name
+    mov     di, fat_buf
+    add     di, [fat_off]
+    mov     byte [di + 11], 0x20
+    mov     ax, [fat_alloc]
+    mov     [di + 26], ax
+    mov     ax, [fat_save_len]
+    mov     [di + 28], ax
+    mov     word [di + 30], 0
+    mov     ax, FAT_ROOT_LBA
+    add     ax, [fat_sec]
+    mov     bx, fat_buf
+    call    fat_write_sector
+    jc      .writeerr
+    mov     si, str_fat_save_ok
+    call    log_partial
+    mov     ax, [fat_save_len]
+    call    log_decimal
+    mov     si, str_fat_save_as
+    call    log_partial
+    mov     si, fat_namebuf
+    call    fat_format_short
+    mov     si, fat_dispbuf
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.root_next:
+    inc     word [fat_sec]
+    jmp     .root_loop
+.usage:
+    mov     si, str_fat_save_usage
+    call    log_error_msg
+    popa
+    ret
+.exists:
+    mov     si, str_fat_exists
+    call    log_error_msg
+    popa
+    ret
+.toolarge:
+    mov     si, str_fat_too_large
+    call    log_error_msg
+    popa
+    ret
+.bad_range:
+    mov     si, str_fat_bad_range
+    call    log_error_msg
+    popa
+    ret
+.full:
+    mov     si, str_fat_disk_full
+    call    log_error_msg
+    popa
+    ret
+.root_full:
+    mov     si, str_fat_root_full
+    call    log_error_msg
+    popa
+    ret
+.readerr:
+    mov     si, str_fat_read_err
+    call    log_error_msg
+    popa
+    ret
+.writeerr:
+    mov     si, str_fat_write_err
+    call    log_error_msg
+    popa
+    ret
+
 fat_dap          db 0x10, 0
 fat_dap_count    dw 1
 fat_dap_off      dw 0
@@ -649,6 +1042,18 @@ fat_guard        dw 0
 fat_linebuf      times 56 db 0
 fat_load_total   dw 0
 fat_dispbuf      times 16 db 0
+fat_save_addr    dw 0
+fat_save_len     dw 0
+fat_save_rem     dw 0
+fat_save_ptr     dw 0
+fat_save_lba     dw 0
+fat_save_idx     dw 0
+fat_chunk        dw 0
+fat_need         dw 0
+fat_scan         dw 0
+fat_alloc_count  dw 0
+fat_alloc        times 16 dw 0
+fat_table        times FAT_SECTORS * 512 db 0
 fat_str_empty    db 0
 str_fat_ls_hdr   db "[FAT] root directory:", 0
 str_fat_ls_pfx   db "  ", 0
@@ -665,5 +1070,13 @@ str_fat_empty_file db "[ERR] File is empty.", 0
 str_fat_too_large db "[ERR] File exceeds 4096 bytes.", 0
 str_fat_load_ok  db "[FAT] loaded ", 0
 str_fat_load_at  db " bytes from ", 0
+str_fat_save_usage db "[ERR] Use: save <name> <hexaddr> <len>", 0
+str_fat_exists   db "[ERR] File already exists.", 0
+str_fat_bad_range db "[ERR] Address range is invalid.", 0
+str_fat_disk_full db "[ERR] No free clusters on disk.", 0
+str_fat_root_full db "[ERR] Root directory is full.", 0
+str_fat_write_err db "[ERR] FAT sector write failed.", 0
+str_fat_save_ok  db "[FAT] saved ", 0
+str_fat_save_as  db " bytes as ", 0
 
 %endif

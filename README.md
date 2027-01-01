@@ -99,6 +99,7 @@ Once booted in QEMU, the interactive shell accepts:
 | `ls` | List the FAT12 root directory |
 | `cat <name>` | Print a text file from the FAT12 root directory |
 | `load <name>` | Load a FAT12 file into `0xA000` for `disasm` or `raw` |
+| `save <name> <addr> <len>` | Save up to 4096 bytes from memory into a FAT12 file |
 | `info` | Display system memory layout and load addresses |
 | `clear` | Clear the execution log panel |
 | `theme <1-5>` | Apply a color theme |

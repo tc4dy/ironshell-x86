@@ -28,6 +28,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - sandbox opcode scan now uses the disassembler length decoder
 - payload execution now installs cpu exception handlers and recovers to the shell
 - loader verifies 16 bit checksums of all modules before transferring control
+- added a save command that allocates fat12 clusters and writes files to disk
 - poke fill and loadhex commands write bytes into physical memory
 - sandbox stats and log commands expose counters and recorded violations
 - sandbox scan now records io port access and blocks more privileged opcodes
