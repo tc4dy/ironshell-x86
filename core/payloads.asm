@@ -27,6 +27,8 @@ payload_dispatch:
     je      payload_pci
     cmp     ax, 10
     je      payload_ata
+    cmp     ax, 11
+    je      payload_a20
     stc
     ret
 
@@ -991,6 +993,88 @@ payload_ata:
     call    log_error_msg
     popa
     stc
+    ret
+
+payload_a20:
+    pusha
+    mov     si, str_a20_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    call    sysinfo_check_a20
+    jc      .cur_off
+    mov     si, str_a20_en
+    jmp     .cur_out
+.cur_off:
+    mov     si, str_a20_dis
+.cur_out:
+    push    si
+    mov     si, str_a20_cur
+    call    log_partial
+    pop     si
+    mov     bl, LOG_SLOT_BRIGHT
+    call    log_colored
+
+    mov     dx, 0x92
+    in      al, dx
+    mov     [a20_orig], al
+    push    ax
+    and     al, 0xFD
+    out     dx, al
+    pop     ax
+
+    call    sysinfo_check_a20
+    jc      .dis_ok
+    mov     si, str_a20_nochange
+    jmp     .dis_out
+.dis_ok:
+    mov     si, str_a20_ok
+.dis_out:
+    push    si
+    mov     si, str_a20_disline
+    call    log_partial
+    pop     si
+    mov     bl, LOG_SLOT_BRIGHT
+    call    log_colored
+
+    mov     dx, 0x92
+    mov     al, [a20_orig]
+    or      al, 0x02
+    out     dx, al
+
+    call    sysinfo_check_a20
+    jc      .en_fail
+    mov     si, str_a20_ok
+    jmp     .en_out
+.en_fail:
+    mov     si, str_a20_nochange
+.en_out:
+    push    si
+    mov     si, str_a20_enline
+    call    log_partial
+    pop     si
+    mov     bl, LOG_SLOT_BRIGHT
+    call    log_colored
+
+    mov     dx, 0x92
+    mov     al, [a20_orig]
+    out     dx, al
+
+    call    sysinfo_check_a20
+    jc      .final_off
+    mov     si, str_a20_en
+    jmp     .final_out
+.final_off:
+    mov     si, str_a20_dis
+.final_out:
+    push    si
+    mov     si, str_a20_finalline
+    call    log_partial
+    pop     si
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    popa
+    clc
     ret
 
 %endif

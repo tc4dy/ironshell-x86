@@ -1762,7 +1762,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 10], 0x01
 
-    mov     word [payload_count], 11
+    mov     si, str_pl_a20
+    mov     di, payload_names + 11 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 11], 0x01
+
+    mov     word [payload_count], 12
     popa
     pop     es
     ret
@@ -1803,6 +1808,7 @@ pci_class           db 0
 pci_subclass        db 0
 ata_buf             times 512 db 0
 ata_text            times 48 db 0
+a20_orig            db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -2010,6 +2016,15 @@ str_ata_serial      db "  Serial : ", 0
 str_ata_lba         db "  LBA28  : 0x", 0
 str_ata_none        db "(none)", 0
 str_ata_fail        db "[ERR] ATA IDENTIFY failed or no drive present.", 0
+str_a20_hdr         db "[PAYLOAD:A20] Testing A20 address gate:", 0
+str_a20_cur         db "  Current : ", 0
+str_a20_disline     db "  Disable : ", 0
+str_a20_enline      db "  Enable  : ", 0
+str_a20_finalline   db "  Final   : ", 0
+str_a20_en          db "ENABLED", 0
+str_a20_dis         db "DISABLED", 0
+str_a20_ok          db "OK", 0
+str_a20_nochange    db "no change", 0
 str_empty           db 0
 str_poke_ok         db "[OK] wrote 0x", 0
 str_poke_at         db " <- 0x", 0
@@ -2035,6 +2050,7 @@ str_pl_memmap       db "MEMMAP     - E820 system memory map", 0
 str_pl_cmos         db "CMOS       - CMOS real time clock", 0
 str_pl_pci          db "PCI        - PCI configuration scanner", 0
 str_pl_ata          db "ATA        - ATA PIO identify probe", 0
+str_pl_a20          db "A20        - A20 gate toggle test", 0
 
 cmd_run             db "RUN", 0
 cmd_list            db "LIST", 0

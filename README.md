@@ -122,6 +122,7 @@ Once booted in QEMU, the interactive shell accepts:
 | 8 | `CMOS` | Reads CMOS RTC date and time registers | [+] Safe |
 | 9 | `PCI` | Scans PCI configuration space buses 0 to 15 | [+] Safe |
 | 10 | `ATA` | Probes the primary ATA master with IDENTIFY PIO | [+] Safe |
+| 11 | `A20` | Toggles and verifies the A20 address gate | [+] Safe |
 
 **Payload arguments** — use `sel <n> <arg>` before `run`:
 
