@@ -12,6 +12,10 @@ sandbox_api_set_policy: jmp strict near sandbox_set_policy
 sandbox_api_get_policy: jmp strict near sandbox_get_policy
 sandbox_api_get_score:  jmp strict near sandbox_get_score
 sandbox_api_reset:      jmp strict near sandbox_reset
+sandbox_api_get_violations: jmp strict near sandbox_get_violations
+sandbox_api_get_exec_count: jmp strict near sandbox_get_exec_count
+sandbox_api_get_log_count:  jmp strict near sandbox_get_log_count
+sandbox_api_get_log_entry:  jmp strict near sandbox_get_log_entry
 
 sandbox_entry:
     push    bp
@@ -118,6 +122,66 @@ sandbox_get_score:
     pop     ax
     mov     al, [policy_score]
     pop     ds
+    retf
+
+sandbox_get_violations:
+    push    ds
+    push    ax
+    xor     ax, ax
+    mov     ds, ax
+    pop     ax
+    mov     ax, [violation_count]
+    pop     ds
+    retf
+
+sandbox_get_exec_count:
+    push    ds
+    push    ax
+    xor     ax, ax
+    mov     ds, ax
+    pop     ax
+    mov     ax, [exec_count]
+    pop     ds
+    retf
+
+sandbox_get_log_count:
+    push    ds
+    push    ax
+    xor     ax, ax
+    mov     ds, ax
+    pop     ax
+    mov     ax, [sb_log_count]
+    pop     ds
+    retf
+
+sandbox_get_log_entry:
+    pusha
+    push    ds
+    mov     bx, ax
+    xor     ax, ax
+    mov     ds, ax
+    cmp     bx, [sb_log_count]
+    jae     .fail
+    mov     ax, bx
+    mov     bx, LOG_ENTRY_SIZE
+    mul     bx
+    mov     si, sb_log_buf
+    add     si, ax
+    inc     si
+    mov     cx, LOG_ENTRY_SIZE - 1
+.copy:
+    mov     al, [si]
+    mov     [es:di], al
+    inc     si
+    inc     di
+    loop    .copy
+    clc
+    jmp     .done
+.fail:
+    stc
+.done:
+    pop     ds
+    popa
     retf
 
 sandbox_reset:

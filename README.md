@@ -85,6 +85,8 @@ Once booted in QEMU, the interactive shell accepts:
 | `sandbox` | Re-run all sandbox environment checks |
 | `sandbox policy [0-3]` | Show or change the active sandbox policy |
 | `sandbox score` | Show the current sandbox integrity score |
+| `sandbox stats` | Show score, violation count and execution count |
+| `sandbox log` | Show recorded sandbox violation messages |
 | `sandbox reset` | Reset policy, score, counters and sandbox state |
 | `dump <hex>` | Hexdump 32 bytes at a given memory address |
 | `poke <hex> <byte>` | Write one hex byte to a memory address |

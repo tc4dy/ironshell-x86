@@ -443,6 +443,22 @@ sandbox_reset_cmd:
     call    far [cs:sandbox_reset_ptr]
     ret
 
+sandbox_get_violations_cmd:
+    call    far [cs:sandbox_violations_ptr]
+    ret
+
+sandbox_get_exec_count_cmd:
+    call    far [cs:sandbox_exec_count_ptr]
+    ret
+
+sandbox_get_log_count_cmd:
+    call    far [cs:sandbox_log_count_ptr]
+    ret
+
+sandbox_get_log_entry_cmd:
+    call    far [cs:sandbox_log_entry_ptr]
+    ret
+
 sandbox_command:
     pusha
     mov     si, input_buf
@@ -463,6 +479,14 @@ sandbox_command:
     call    strcmp_pfx
     jz      .reset
 
+    mov     di, sub_stats
+    call    strcmp_pfx
+    jz      .stats
+
+    mov     di, sub_log
+    call    strcmp_pfx
+    jz      .log
+
     mov     word [last_error], ERR_BAD_ARG
     mov     si, str_err_sandbox_sub
     call    log_error_msg
@@ -479,6 +503,12 @@ sandbox_command:
     jmp     .done
 .reset:
     call    cmd_sandbox_reset
+    jmp     .done
+.stats:
+    call    cmd_sandbox_stats
+    jmp     .done
+.log:
+    call    cmd_sandbox_log
     jmp     .done
 
 .done:
@@ -542,6 +572,57 @@ cmd_sandbox_reset:
     mov     si, str_reset_ok
     mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
+    popa
+    ret
+
+cmd_sandbox_stats:
+    pusha
+    mov     si, str_stats_hdr
+    call    log_partial
+    call    sandbox_get_score_cmd
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_stats_viol
+    call    log_partial
+    call    sandbox_get_violations_cmd
+    call    log_decimal
+    mov     si, str_stats_exec
+    call    log_partial
+    call    sandbox_get_exec_count_cmd
+    call    log_decimal
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    popa
+    ret
+
+cmd_sandbox_log:
+    pusha
+    call    sandbox_get_log_count_cmd
+    test    ax, ax
+    jz      .empty
+    mov     [edit_count], ax
+    xor     bp, bp
+.loop:
+    cmp     bp, [edit_count]
+    jae     .done
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     ax, bp
+    mov     di, sandbox_log_entry_buf
+    call    sandbox_get_log_entry_cmd
+    jc      .next
+    mov     si, sandbox_log_entry_buf
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+.next:
+    inc     bp
+    jmp     .loop
+.empty:
+    mov     si, str_no_sb_log
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+.done:
     popa
     ret
 
@@ -1627,6 +1708,7 @@ fmt_line_buf        times LOG_LINE_LEN + 2 db 0
 payload_names       times MAX_PAYLOADS * PAYLOAD_NAME_LEN db 0
 payload_args        times MAX_PAYLOADS * PAYLOAD_ARG_LEN db 0
 payload_flags       times MAX_PAYLOADS db 0
+sandbox_log_entry_buf times LOG_ENTRY_SIZE db 0
 
 th_normal           db COL_DEFAULT
 th_bright           db COL_BRIGHT
@@ -1645,6 +1727,10 @@ sandbox_set_ptr     dw SANDBOX_ORG + 6, 0x0000
 sandbox_get_ptr     dw SANDBOX_ORG + 9, 0x0000
 sandbox_score_ptr   dw SANDBOX_ORG + 12, 0x0000
 sandbox_reset_ptr   dw SANDBOX_ORG + 15, 0x0000
+sandbox_violations_ptr dw SANDBOX_ORG + 18, 0x0000
+sandbox_exec_count_ptr dw SANDBOX_ORG + 21, 0x0000
+sandbox_log_count_ptr  dw SANDBOX_ORG + 24, 0x0000
+sandbox_log_entry_ptr  dw SANDBOX_ORG + 27, 0x0000
 shellcode_ptr       dw SHELLCODE_BASE, 0x0000
 theme_set_ptr       dw THEME_ORG + 0, 0x0000
 theme_copy_ptr      dw THEME_ORG + 42, 0x0000
@@ -1686,7 +1772,7 @@ str_help_hdr        db "[HELP] Command Reference:", 0
 str_help_run        db "  run              Run selected payload via sandbox", 0
 str_help_list       db "  list             List all available payload modules", 0
 str_help_sel        db "  sel <n> [arg]    Select payload, optional argument", 0
-str_help_sandbox    db "  sandbox policy n|score|reset  Sandbox controls", 0
+str_help_sandbox    db "  sandbox policy n|score|stats|log|reset", 0
 str_help_dump       db "  dump <hex>       Hexdump 32 bytes at hex address", 0
 str_help_info       db "  info             Display memory and module layout", 0
 str_help_clear      db "  clear            Clear the execution log panel", 0
@@ -1711,9 +1797,13 @@ str_policy_3        db "lockdown", 0
 str_policy_unknown  db "unknown", 0
 str_policy_ok       db "[OK] Sandbox policy updated.", 0
 str_err_policy      db "[ERR] Invalid policy. Use: sandbox policy <0-3>", 0
-str_err_sandbox_sub db "[ERR] Use: sandbox [policy|score|reset]", 0
+str_err_sandbox_sub db "[ERR] Use: sandbox [policy|score|stats|log|reset]", 0
 str_score_hdr       db "[SCORE] Sandbox integrity score: ", 0
 str_score_suffix    db " / 100", 0
+str_stats_hdr       db "[SANDBOX] score ", 0
+str_stats_viol      db " violations ", 0
+str_stats_exec      db " execs ", 0
+str_no_sb_log       db "[OK] No sandbox violations logged.", 0
 str_reset_ok        db "[OK] Sandbox policy, score and logs reset.", 0
 str_theme_ok        db "[OK] Theme applied. Screen redrawn.", 0
 str_filter_ok       db "[OK] Log filter updated.", 0
@@ -1829,5 +1919,7 @@ cmd_loadhex         db "LOADHEX", 0
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0
 sub_reset           db "RESET", 0
+sub_stats           db "STATS", 0
+sub_log             db "LOG", 0
 
 times STAGE2_MAX_BYTES - ($ - $$) db 0
