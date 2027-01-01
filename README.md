@@ -23,7 +23,7 @@
 - [+] **Theme Engine** — 5 color themes (COLOR, MONO, HACKER, RETRO, STEALTH) loaded as a standalone module at `0xB000`, accessed via a stable API jump table.
 - [+] **Log Filter System** — 6 filter modes (ALL, INFO, WARN, ERROR, SUCCESS, ACCENT) loaded as a standalone module at `0xC000`.
 - [+] **Hardware Analysis** — CPUID vendor/brand/feature detection, A20 gate test, E820 memory map, conventional memory sizing.
-- [+] **Serial Debugging** — Integrated COM1 output for printf-style debugging via QEMU's `-serial stdio` flag.
+- [+] **Serial Debugging** — Integrated COM1 input and output for headless debugging via QEMU's `-serial stdio` flag. The shell accepts commands from COM1.
 - [+] **Error Tracking** — Typed error codes with descriptions, accessible via the `errors` command.
 - [+] **Clean Build System** — NASM + QEMU Makefile with GDB debug stub, ndisasm disassembly, and hard binary size validation for all 6 modules.
 
