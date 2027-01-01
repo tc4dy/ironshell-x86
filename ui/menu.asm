@@ -177,6 +177,9 @@ ui_draw_prompt:
     mov     dl, 12
     int     0x10
 
+    mov     si, str_prompt
+    call    serial_puts
+
     pop     es
     popa
     ret

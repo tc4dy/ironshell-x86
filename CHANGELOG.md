@@ -12,6 +12,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - policy changes and score resets are reported in the execution log
 - execution log lines are mirrored to com1 for headless debugging
 - shell input accepts commands from com1 as well as the keyboard
+- the shell prompt is mirrored to com1 so serial sessions stay delimited
 - poke fill and loadhex commands write bytes into physical memory
 - sandbox stats and log commands expose counters and recorded violations
 - sandbox scan now records io port access and blocks more privileged opcodes
