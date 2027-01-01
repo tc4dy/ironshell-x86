@@ -143,13 +143,67 @@ ui_draw_statusbar:
     mov     al, 0x20
     rep     stosw
 
+    mov     di, status_buf
+    mov     si, str_status_policy
+    call    status_append
+    call    sandbox_get_policy_cmd
+    xor     ah, ah
+    call    status_append_dec
+
+    mov     si, str_status_score
+    call    status_append
+    call    sandbox_get_score_cmd
+    xor     ah, ah
+    call    status_append_dec
+
+    mov     si, str_status_theme
+    call    status_append
+    mov     al, [active_theme_num]
+    xor     ah, ah
+    call    status_append_dec
+
+    mov     si, str_status_filter
+    call    status_append
+    mov     al, [active_filter_num]
+    xor     ah, ah
+    call    status_append_dec
+
+    mov     si, str_status_payload
+    call    status_append
+    mov     ax, [selected_idx]
+    call    status_append_dec
+    mov     si, str_status_slash
+    call    status_append
+    mov     ax, [payload_count]
+    call    status_append_dec
+
     mov     di, STATUS_ROW * VGA_ROW_BYTES
-    mov     si, str_status
+    mov     si, status_buf
     mov     ah, [th_status]
     call    ui_vga_puts
 
     pop     es
     popa
+    ret
+
+status_append:
+    lodsb
+    test    al, al
+    jz      .done
+    mov     [di], al
+    inc     di
+    jmp     status_append
+.done:
+    mov     byte [di], 0
+    ret
+
+status_append_dec:
+    push    di
+    mov     di, dec_buf
+    call    uint_to_str
+    pop     di
+    mov     si, dec_buf
+    call    status_append
     ret
 
 ui_draw_prompt:
@@ -300,7 +354,12 @@ str_build           db "BUILD 2.1.8", 0
 str_subtitle        db "Arch: x86-16  |  Mode: Real  |  BIOS: Legacy INT  |  Target: 0xA000", 0
 str_panel_payloads  db "PAYLOADS", 0
 str_panel_log       db "EXECUTION LOG", 0
-str_status          db "  run list sel dump info theme filter themes filters sandbox errors help", 0
+str_status_policy   db "  policy ", 0
+str_status_score    db "  score ", 0
+str_status_theme    db "  theme ", 0
+str_status_filter   db "  filter ", 0
+str_status_payload  db "  payload ", 0
+str_status_slash    db "/", 0
 str_prompt          db "sx-sandbox> ", 0
 
 %endif

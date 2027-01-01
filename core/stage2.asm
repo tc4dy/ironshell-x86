@@ -317,6 +317,7 @@ dispatch_cmd:
             jmp .done
 
 .done:
+    call    ui_draw_statusbar
     call    ui_draw_prompt
     popa
     ret
@@ -725,6 +726,7 @@ cmd_set_theme:
     call    theme_set_selected
     pop     ax
     jc      .bad
+    mov     [active_theme_num], al
 
     mov     di, th_normal
     call    copy_theme_colors
@@ -755,6 +757,7 @@ cmd_set_filter:
 
     call    filter_set_selected
     jc      .bad
+    mov     [active_filter_num], al
 
     call    ui_redraw_log_panel
 
@@ -1869,6 +1872,9 @@ edit_addr           dw 0
 edit_value          dw 0
 edit_count          dw 0
 edit_len            dw 0
+active_theme_num    db 1
+active_filter_num   db 0
+status_buf          times 80 db 0
 rtc_status          db 0
 rtc_vals            times 7 db 0
 pci_bus             dw 0
