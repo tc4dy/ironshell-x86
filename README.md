@@ -365,14 +365,14 @@ ironshell-x86/
 
 **v2.1.9** — current
 
-### Added
+### added
 
-- Added sandbox policy, score, stats, log and reset subcommands plus a live status bar.
-- Added serial command input, prompt mirroring, bounded transmit waits and a QEMU integration test suite.
-- Added `poke`, `fill`, `loadhex`, `disasm` and `raw` shell commands with a standalone 16-bit disassembler module.
-- Added CMOS, PCI, ATA, A20, SMBIOS, ACPI and PIC/PIT payloads.
-- Added FAT12 filesystem support with `ls`, `cat`, `load` and `save`.
-- Added CPU exception recovery, loader A20 setup and module checksum verification.
+- added sandbox policy, score, stats, log and reset subcommands plus a live status bar.
+- added serial command input, prompt mirroring, bounded transmit waits and a QEMU integration test suite.
+- added `poke`, `fill`, `loadhex`, `disasm` and `raw` shell commands with a standalone 16-bit disassembler module.
+- added CMOS, PCI, ATA, A20, SMBIOS, ACPI and PIC/PIT payloads.
+- added FAT12 filesystem support with `ls`, `cat`, `load` and `save`.
+- added CPU exception recovery, loader A20 setup and module checksum verification.
 
 **v2.1.8** — previous
 
