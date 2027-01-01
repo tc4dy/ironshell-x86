@@ -4,6 +4,28 @@
 BITS 16
 ORG STAGE1_ORG
 
+    jmp     short stage1_start
+    nop
+    db      "IRONSHEL"
+    dw      512
+    db      FAT_SECTORS_PER_CLUSTER
+    dw      FAT_RESERVED_SECTORS
+    db      FAT_COUNT
+    dw      FAT_ROOT_ENTRIES
+    dw      FAT_TOTAL_SECTORS
+    db      FAT_MEDIA
+    dw      FAT_SECTORS
+    dw      18
+    dw      2
+    dd      0
+    dd      0
+    db      0
+    db      0
+    db      0x29
+    dd      0x49525831
+    db      "IRONSHELL  "
+    db      "FAT12   "
+
 stage1_start:
     cli
     xor     ax, ax

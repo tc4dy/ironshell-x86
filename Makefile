@@ -34,7 +34,7 @@ check:
 	@command -v $(NDISASM) >/dev/null 2>&1 || { printf '  [ERR] ndisasm not found. It is bundled with nasm.\n'; exit 1; }
 	@printf '  [OK]    All tools present.\n'
 
-$(IMAGE): $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM)
+$(IMAGE): $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) tools/mkfat.py
 	@printf '  [IMG]   Creating blank disk image (%d sectors, %d KB)...\n' $(SECTORS) $$(( $(SECTORS) / 2 ))
 	@$(DD) if=/dev/zero of=$(IMAGE) bs=512 count=$(SECTORS) status=none
 	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(STAGE1)" $(STAGE1_SECTOR)
@@ -51,6 +51,7 @@ $(IMAGE): $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM)
 	@$(DD) if=$(FILTER) of=$(IMAGE) bs=512 seek=$(FILTER_SECTOR) conv=notrunc status=none
 	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(DISASM)" $(DISASM_SECTOR)
 	@$(DD) if=$(DISASM) of=$(IMAGE) bs=512 seek=$(DISASM_SECTOR) conv=notrunc status=none
+	@python3 tools/mkfat.py $(IMAGE)
 	@printf '  [OK]    Disk image ready: %s\n' "$(IMAGE)"
 
 $(STAGE1): boot/stage1.asm config/memory.asm config/errors.asm

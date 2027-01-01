@@ -50,6 +50,17 @@ DISASM_LBA              equ 153
 DISASM_SECTORS          equ 24
 DISASM_MAX_BYTES        equ 12288
 
+FAT_RESERVED_SECTORS    equ 177
+FAT_COUNT               equ 2
+FAT_SECTORS             equ 9
+FAT_ROOT_ENTRIES        equ 224
+FAT_ROOT_SECTORS        equ 14
+FAT_ROOT_LBA            equ FAT_RESERVED_SECTORS + FAT_COUNT * FAT_SECTORS
+FAT_DATA_LBA            equ FAT_ROOT_LBA + FAT_ROOT_SECTORS
+FAT_MEDIA               equ 0xF0
+FAT_TOTAL_SECTORS       equ 2880
+FAT_SECTORS_PER_CLUSTER equ 1
+
 IVT_BASE                equ 0x0000
 IVT_ENTRY_COUNT         equ 256
 IVT_ENTRY_SIZE          equ 4
