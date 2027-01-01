@@ -95,6 +95,7 @@ Once booted in QEMU, the interactive shell accepts:
 | `fill <hex> <byte> <count>` | Fill memory with one byte for count bytes |
 | `loadhex <hex> <bytes>` | Write hex byte string to memory |
 | `disasm <hex> [count]` | Disassemble instructions at an address |
+| `raw` | Execute shellcode at `0xA000` through the sandbox (must end in `retf`) |
 | `info` | Display system memory layout and load addresses |
 | `clear` | Clear the execution log panel |
 | `theme <1-5>` | Apply a color theme |

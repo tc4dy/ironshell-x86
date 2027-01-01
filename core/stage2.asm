@@ -257,6 +257,10 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .disasm
 
+    mov     di, cmd_raw
+    call    strcmp_ci
+    jz      .raw
+
     mov     di, cmd_themes
     call    strcmp_ci
     jz      .themes
@@ -302,6 +306,8 @@ dispatch_cmd:
 .loadhex:   call command_loadhex
             jmp .done
 .disasm:    call command_disasm
+            jmp .done
+.raw:       call command_raw
             jmp .done
 .themes:    call cmd_list_themes
             jmp .done
@@ -1047,6 +1053,8 @@ cmd_show_help:
     call    log_colored
     mov     si, str_help_disasm
     call    log_colored
+    mov     si, str_help_raw
+    call    log_colored
     call    log_separator
     popa
     ret
@@ -1205,6 +1213,57 @@ command_disasm:
     mov     word [last_error], ERR_BAD_ADDR
     mov     si, str_err_disasm
     call    log_error_msg
+    popa
+    ret
+
+command_raw:
+    pusha
+    call    log_separator
+    mov     si, str_raw_dispatch
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+
+    mov     cx, EXEC_FLAG_SAFE
+    xor     ax, ax
+    push    cx
+    push    ax
+    call    sandbox_pre
+    jc      .blocked
+    pop     ax
+    pop     cx
+
+    mov     [payload_sp], sp
+    call    far [cs:shellcode_ptr]
+    mov     cl, 0
+    jnc     .status_ok
+    mov     cl, 1
+.status_ok:
+    cmp     sp, [cs:payload_sp]
+    sete    al
+    xor     al, 1
+    call    sandbox_post
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    test    cl, cl
+    jnz     .failed
+    mov     si, str_raw_ok
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    jmp     .done
+.failed:
+    mov     word [last_error], ERR_SANDBOX_BLOCK
+    mov     si, str_raw_fail
+    call    log_error_msg
+    jmp     .done
+.blocked:
+    pop     ax
+    pop     cx
+    mov     word [last_error], ERR_SANDBOX_BLOCK
+    mov     si, str_raw_blocked
+    call    log_error_msg
+.done:
+    call    log_separator
     popa
     ret
 
@@ -1941,6 +2000,7 @@ str_help_filters    db "  filters          List all available log filters", 0
 str_help_errors     db "  errors           Show last error and description", 0
 str_help_write      db "  poke fill loadhex  Edit memory", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
+str_help_raw        db "  raw               Run shellcode at 0xA000", 0
 str_sel_ok          db "[OK] Payload selection updated.", 0
 str_err_bad_idx     db "[ERR] Invalid index. Provide a decimal number.", 0
 str_err_oob         db "[ERR] Index out of range.", 0
@@ -2109,6 +2169,10 @@ str_err_fill        db "[ERR] Use: fill <hexaddr> <hexbyte> <count>", 0
 str_err_loadhex     db "[ERR] Use: loadhex <hexaddr> <hexbytes>", 0
 str_err_disasm      db "[ERR] Use: disasm <hexaddr> [count]", 0
 str_disasm_pfx      db "  0x", 0
+str_raw_dispatch    db "[RAW] Executing shellcode at 0xA000 via sandbox:", 0
+str_raw_ok          db "  [OK] shellcode returned with retf", 0
+str_raw_fail        db "  [ERR] shellcode returned with carry set", 0
+str_raw_blocked     db "  [ERR] sandbox blocked raw shellcode", 0
 
 str_pl_msgbox       db "MSGBOX     - Segment register probe", 0
 str_pl_memwalk      db "MEMWALK    - BDA memory region walker", 0
@@ -2143,6 +2207,7 @@ cmd_poke            db "POKE", 0
 cmd_fill            db "FILL", 0
 cmd_loadhex         db "LOADHEX", 0
 cmd_disasm          db "DISASM", 0
+cmd_raw             db "RAW", 0
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0
 sub_reset           db "RESET", 0

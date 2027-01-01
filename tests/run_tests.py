@@ -160,6 +160,15 @@ def run_tests():
         check("0xA020: mov ax, 0x1234" in out, out)
         check("0xA023: mov bp, sp" in out, out)
 
+        machine.send("loadhex a000 b83412cb")
+        out = machine.send("raw")
+        check("shellcode returned with retf" in out, out)
+
+        machine.send("fill a000 f4 1")
+        out = machine.send("raw")
+        check("sandbox blocked raw shellcode" in out, out)
+        machine.send("fill a000 00 512")
+
         out = machine.send("sandbox policy 1")
         machine.send("sel 0")
         out = machine.send("run")
