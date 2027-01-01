@@ -33,6 +33,17 @@ loader_start:
 
     call    vga_clear
     call    vga_draw_banner
+    call    loader_enable_a20
+    mov     si, msg_a20_state
+    mov     bl, COL_OK
+    jc      .a20_bad
+    call    status_writeln
+    jmp     .a20_done
+.a20_bad:
+    mov     si, msg_a20_fail
+    mov     bl, COL_WARN
+    call    status_writeln
+.a20_done:
 
     mov     si, msg_load_stage2
     mov     bl, COL_OK
@@ -94,6 +105,61 @@ loader_start:
     xor     ax, ax
     mov     es, ax
     jmp     STAGE2_SEG:STAGE2_OFF
+
+loader_check_a20:
+    push    ax
+    push    ds
+    push    es
+    push    di
+    push    si
+    xor     ax, ax
+    mov     ds, ax
+    mov     ax, 0xFFFF
+    mov     es, ax
+    mov     di, 0x0510
+    mov     si, 0x0500
+    mov     al, [si]
+    mov     ah, [es:di]
+    push    ax
+    mov     byte [si], 0x00
+    mov     byte [es:di], 0xFF
+    cmp     byte [si], 0xFF
+    pop     ax
+    mov     [si], al
+    mov     [es:di], ah
+    pop     si
+    pop     di
+    pop     es
+    pop     ds
+    pop     ax
+    je      .wrap
+    clc
+    ret
+.wrap:
+    stc
+    ret
+
+loader_enable_a20:
+    call    loader_check_a20
+    jnc     .enabled
+    mov     ax, 0x2401
+    int     0x15
+    call    loader_check_a20
+    jnc     .enabled
+    mov     dx, 0x92
+    in      al, dx
+    test    al, 0x02
+    jnz     .enabled
+    or      al, 0x02
+    and     al, 0xFE
+    out     dx, al
+    call    loader_check_a20
+    jnc     .enabled
+    stc
+    ret
+.enabled:
+    clc
+    ret
 
 vga_clear:
     pusha
@@ -252,6 +318,8 @@ str_banner      db "  SX-SANDBOX  |  SHELLCODE EXECUTION ENVIRONMENT  |  v2.1.8 
 str_banner_sub  db "Loader v2.1.8  >>  Initializing subsystems...", 0
 str_progress    db "LOADING  [", 0
 
+msg_a20_state     db "[*] A20 address gate is enabled.", 0
+msg_a20_fail      db "[!] A20 gate could not be enabled.", 0
 msg_load_stage2   db "[*] Loading execution engine (stage2)...", 0
 msg_load_sandbox  db "[*] Loading sandbox protection layer...", 0
 msg_load_theme    db "[*] Loading theme engine...", 0
