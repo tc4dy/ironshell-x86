@@ -1772,7 +1772,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 12], 0x01
 
-    mov     word [payload_count], 13
+    mov     si, str_pl_acpi
+    mov     di, payload_names + 13 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 13], 0x01
+
+    mov     word [payload_count], 14
     popa
     pop     es
     ret
@@ -1823,6 +1828,16 @@ smbios_len          dw 0
 smbios_addr_lo      dw 0
 smbios_addr_hi      dw 0
 smbios_checksum_ok  db 0
+acpi_eseg           dw 0
+acpi_seg            dw 0
+acpi_off            dw 0
+acpi_rev            db 0
+acpi_sum_ok         db 0
+acpi_rsdt_lo        dw 0
+acpi_rsdt_hi        dw 0
+acpi_xsdt_lo        dd 0
+acpi_xsdt_hi        dd 0
+acpi_oem            times 8 db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -2050,6 +2065,14 @@ str_smbios_table    db "  Table   : 0x", 0
 str_smbios_length   db "  Length  : 0x", 0
 str_smbios_sum      db "  Checksum: ", 0
 str_smbios_bad      db "BAD", 0
+str_acpi_hdr        db "[PAYLOAD:ACPI] Searching for ACPI RSDP:", 0
+str_acpi_none       db "[ACPI] RSDP signature not found.", 0
+str_acpi_found      db "  Found   : ", 0
+str_acpi_rev        db "  Revision: ", 0
+str_acpi_oem_line   db "  OEM ID  : ", 0
+str_acpi_rsdt       db "  RSDT    : 0x", 0
+str_acpi_xsdt       db "  XSDT    : 0x", 0
+str_acpi_sum        db "  Checksum: ", 0
 str_empty           db 0
 str_poke_ok         db "[OK] wrote 0x", 0
 str_poke_at         db " <- 0x", 0
@@ -2077,6 +2100,7 @@ str_pl_pci          db "PCI        - PCI configuration scanner", 0
 str_pl_ata          db "ATA        - ATA PIO identify probe", 0
 str_pl_a20          db "A20        - A20 gate toggle test", 0
 str_pl_smbios       db "SMBIOS     - SMBIOS entry point probe", 0
+str_pl_acpi         db "ACPI       - ACPI RSDP locator", 0
 
 cmd_run             db "RUN", 0
 cmd_list            db "LIST", 0

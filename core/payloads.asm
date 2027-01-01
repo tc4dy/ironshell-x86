@@ -31,6 +31,8 @@ payload_dispatch:
     je      payload_a20
     cmp     ax, 12
     je      payload_smbios
+    cmp     ax, 13
+    je      payload_acpi
     stc
     ret
 
@@ -1233,6 +1235,187 @@ payload_smbios:
     mov     si, str_smbios_bad
     mov     bl, LOG_SLOT_WARN
 .sum_print:
+    call    log_colored
+    popa
+    clc
+    ret
+
+acpi_sig_at:
+    cmp     word [es:bx], 0x5352
+    jne     .no
+    cmp     word [es:bx + 2], 0x2044
+    jne     .no
+    cmp     word [es:bx + 4], 0x5450
+    jne     .no
+    cmp     word [es:bx + 6], 0x2052
+    jne     .no
+    clc
+    ret
+.no:
+    stc
+    ret
+
+payload_acpi:
+    pusha
+    push    es
+    mov     si, str_acpi_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    xor     ax, ax
+    mov     es, ax
+    mov     ax, [es:0x040E]
+    mov     [acpi_eseg], ax
+    test    ax, ax
+    jz      .scan_bios
+    mov     es, ax
+    xor     bx, bx
+    mov     cx, 64
+.ebda_loop:
+    call    acpi_sig_at
+    jnc     .found
+    add     bx, 16
+    loop    .ebda_loop
+.scan_bios:
+    mov     ax, 0xF000
+    mov     es, ax
+    xor     bx, bx
+    mov     cx, 0x1000
+.bios_loop:
+    call    acpi_sig_at
+    jnc     .found
+    add     bx, 16
+    loop    .bios_loop
+    pop     es
+    mov     si, str_acpi_none
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+    popa
+    clc
+    ret
+.found:
+    mov     ax, es
+    mov     [acpi_seg], ax
+    mov     [acpi_off], bx
+    mov     ax, [acpi_seg]
+    mov     es, ax
+    mov     bx, [acpi_off]
+
+    xor     dl, dl
+    mov     cx, 20
+    mov     si, bx
+.sum_loop:
+    mov     al, [es:si]
+    add     dl, al
+    inc     si
+    loop    .sum_loop
+    mov     byte [acpi_sum_ok], 0
+    test    dl, dl
+    jnz     .sum_done
+    mov     byte [acpi_sum_ok], 1
+.sum_done:
+
+    mov     al, [es:bx + 15]
+    mov     [acpi_rev], al
+    mov     ax, [es:bx + 16]
+    mov     [acpi_rsdt_lo], ax
+    mov     ax, [es:bx + 18]
+    mov     [acpi_rsdt_hi], ax
+    mov     ax, [es:bx + 24]
+    mov     [acpi_xsdt_lo], ax
+    mov     ax, [es:bx + 26]
+    mov     [acpi_xsdt_lo + 2], ax
+    mov     ax, [es:bx + 28]
+    mov     [acpi_xsdt_hi], ax
+    mov     ax, [es:bx + 30]
+    mov     [acpi_xsdt_hi + 2], ax
+
+    mov     di, acpi_oem
+    mov     cx, 6
+    mov     si, bx
+    add     si, 9
+.copy_oem:
+    mov     al, [es:si]
+    mov     [di], al
+    inc si
+    inc di
+    loop    .copy_oem
+    mov     byte [di], 0
+.trim_oem:
+    cmp     di, acpi_oem
+    je      .oem_done
+    cmp     byte [di - 1], ' '
+    jne     .oem_done
+    dec     di
+    mov     byte [di], 0
+    jmp     .trim_oem
+.oem_done:
+    pop     es
+
+    mov     si, str_acpi_found
+    call    log_partial
+    mov     ax, [acpi_seg]
+    call    emit_hex_word
+    mov     si, str_pci_colon
+    call    log_partial
+    mov     ax, [acpi_off]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_acpi_rev
+    call    log_partial
+    mov     al, [acpi_rev]
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    mov     si, str_acpi_oem_line
+    call    log_partial
+    mov     si, acpi_oem
+    mov     bl, LOG_SLOT_BRIGHT
+    call    log_colored
+
+    mov     si, str_acpi_rsdt
+    call    log_partial
+    mov     ax, [acpi_rsdt_hi]
+    call    emit_hex_word
+    mov     ax, [acpi_rsdt_lo]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+
+    cmp     byte [acpi_rev], 2
+    jb      .no_xsdt
+    mov     si, str_acpi_xsdt
+    call    log_partial
+    mov     ax, [acpi_xsdt_hi + 2]
+    call    emit_hex_word
+    mov     ax, [acpi_xsdt_hi]
+    call    emit_hex_word
+    mov     ax, [acpi_xsdt_lo + 2]
+    call    emit_hex_word
+    mov     ax, [acpi_xsdt_lo]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+.no_xsdt:
+    mov     si, str_acpi_sum
+    call    log_partial
+    cmp     byte [acpi_sum_ok], 0
+    je      .sum_bad
+    mov     si, str_a20_ok
+    mov     bl, LOG_SLOT_SUCCESS
+    jmp     .sum_out
+.sum_bad:
+    mov     si, str_smbios_bad
+    mov     bl, LOG_SLOT_WARN
+.sum_out:
     call    log_colored
     popa
     clc

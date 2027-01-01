@@ -124,6 +124,7 @@ Once booted in QEMU, the interactive shell accepts:
 | 10 | `ATA` | Probes the primary ATA master with IDENTIFY PIO | [+] Safe |
 | 11 | `A20` | Toggles and verifies the A20 address gate | [+] Safe |
 | 12 | `SMBIOS` | Searches F0000-FFFFF for an SMBIOS entry point | [+] Safe |
+| 13 | `ACPI` | Searches EBDA and BIOS area for the ACPI RSDP | [+] Safe |
 
 **Payload arguments** — use `sel <n> <arg>` before `run`:
 
