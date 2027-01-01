@@ -370,113 +370,37 @@ sb_check_bounds:
     ret
 
 sb_scan_opcodes:
-    push    es
-    push    si
-    push    cx
     push    bx
-
-    xor     ax, ax
-    mov     es, ax
-    mov     byte [scan_io_flag], 0
-    mov     si, SHELLCODE_BASE
+    push    cx
+    push    dx
+    push    si
+    push    di
+    push    es
+    mov     ax, SHELLCODE_BASE
     mov     cx, SCAN_DEPTH_MAX
-
-.loop:
-    test    cx, cx
-    jz      .clean
-
-    mov     al, [es:si]
-    inc     si
-    dec     cx
-
-    cmp     al, 0xEE
-    je      .io
-    cmp     al, 0xEF
-    je      .io
-    cmp     al, 0xEC
-    je      .io
-    cmp     al, 0xED
-    je      .io
-    cmp     al, 0xF4
-    je      .hlt_insn
-    cmp     al, 0xFA
-    je      .hlt_insn
-    cmp     al, 0xFB
-    je      .hlt_insn
-    cmp     al, 0x0F
-    je      .prefix_0f
-    cmp     al, 0xCD
-    je      .prefix_int
-    jmp     .loop
-
-.prefix_0f:
-    test    cx, cx
-    jz      .clean
-    mov     al, [es:si]
-    inc     si
-    dec     cx
-    cmp     al, 0x01
-    je      .priv
-    cmp     al, 0x05
-    je      .priv
-    cmp     al, 0x06
-    je      .priv
-    cmp     al, 0x07
-    je      .priv
-    cmp     al, 0x08
-    je      .priv
-    cmp     al, 0x09
-    je      .priv
-    cmp     al, 0x0B
-    je      .priv
-    cmp     al, 0x20
-    je      .priv
-    cmp     al, 0x22
-    je      .priv
-    cmp     al, 0x30
-    je      .priv
-    cmp     al, 0x32
-    je      .priv
-    cmp     al, 0x33
-    je      .priv
-    cmp     al, 0x34
-    je      .priv
-    cmp     al, 0x35
-    je      .priv
-    jmp     .loop
-
-.prefix_int:
-    test    cx, cx
-    jz      .clean
-    inc     si
-    dec     cx
-    jmp     .loop
-
-.io:
+    call    far [disasm_scan_ptr]
+    mov     byte [scan_io_flag], 0
+    test    ax, 2
+    jz      .no_io
     mov     byte [scan_io_flag], 1
-    jmp     .loop
-
-.hlt_insn:
-    pop     bx
-    pop     cx
-    pop     si
+.no_io:
+    test    ax, 1
+    jz      .ok
     pop     es
+    pop     di
+    pop     si
+    pop     dx
+    pop     cx
+    pop     bx
     stc
     ret
-
-.priv:
-    pop     bx
-    pop     cx
-    pop     si
+.ok:
     pop     es
-    stc
-    ret
-
-.clean:
-    pop     bx
-    pop     cx
+    pop     di
     pop     si
-    pop     es
+    pop     dx
+    pop     cx
+    pop     bx
     clc
     ret
 
@@ -611,6 +535,7 @@ scan_io_flag        db 0
 ivt_snapshot_ptr    dw  ivt_snapshot, SANDBOX_SEG
 ivt_diff_ptr        dw  ivt_diff_restore, SANDBOX_SEG
 ivt_clear_ptr       dw  ivt_clear_snapshot, SANDBOX_SEG
+disasm_scan_ptr     dw  3, DISASM_SEG
 
 sb_log_buf          times LOG_MAX * LOG_ENTRY_SIZE db 0
 

@@ -25,6 +25,7 @@ all notable changes to ironshell-x86 are documented in this file.
 - build now places sample HELLO.TXT and RET.BIN files in the fat12 root
 - added a cat command that follows fat12 cluster chains and prints text files
 - added a load command that copies a fat12 file into the shellcode area
+- sandbox opcode scan now uses the disassembler length decoder
 - poke fill and loadhex commands write bytes into physical memory
 - sandbox stats and log commands expose counters and recorded violations
 - sandbox scan now records io port access and blocks more privileged opcodes

@@ -13,6 +13,7 @@ a_addr    equ 64
 
 disasm_api:
 disasm_line_entry: jmp strict near disasm_line
+disasm_scan_entry: jmp strict near disasm_scan
 
 cur_addr   dw 0
 srcbuf     times 24 db 0
@@ -37,6 +38,9 @@ pref_lock  db 0
 op66       db 0
 op67       db 0
 bad_insn   db 0
+scan_addr  dw 0
+scan_rem   dw 0
+scan_flags db 0
 
 disasm_line:
     push    bx
@@ -2994,6 +2998,131 @@ format_two_byte:
     and     al, 7
     call    out_reg32
     ret
+
+disasm_scan:
+    push    bx
+    push    cx
+    push    dx
+    push    si
+    push    di
+    push    ds
+    push    es
+    mov     bx, ax
+    mov     si, cx
+    mov     ax, cs
+    mov     ds, ax
+    mov     [scan_addr], bx
+    mov     [scan_rem], si
+    mov     byte [scan_flags], 0
+.scan_loop:
+    cmp     word [scan_rem], 0
+    je      .scan_done
+    mov     ax, [scan_addr]
+    mov     si, ax
+    push    ds
+    push    es
+    xor     dx, dx
+    mov     ds, dx
+    mov     dx, cs
+    mov     es, dx
+    mov     di, srcbuf
+    mov     cx, 15
+    cld
+    rep     movsb
+    pop     es
+    pop     ds
+    call    decode_insn
+    mov     al, [opcode]
+    cmp     al, 0xF4
+    je      .mark_hard
+    cmp     al, 0xFA
+    je      .mark_hard
+    cmp     al, 0xFB
+    je      .mark_hard
+    cmp     al, 0xE4
+    je      .mark_io
+    cmp     al, 0xE5
+    je      .mark_io
+    cmp     al, 0xE6
+    je      .mark_io
+    cmp     al, 0xE7
+    je      .mark_io
+    cmp     al, 0xEC
+    je      .mark_io
+    cmp     al, 0xED
+    je      .mark_io
+    cmp     al, 0xEE
+    je      .mark_io
+    cmp     al, 0xEF
+    je      .mark_io
+    cmp     al, 0x6C
+    je      .mark_io
+    cmp     al, 0x6D
+    je      .mark_io
+    cmp     al, 0x6E
+    je      .mark_io
+    cmp     al, 0x6F
+    je      .mark_io
+    cmp     al, 0x0F
+    jne     .advance
+    mov     al, [opcode2]
+    cmp     al, 0x01
+    je      .mark_hard
+    cmp     al, 0x05
+    je      .mark_hard
+    cmp     al, 0x06
+    je      .mark_hard
+    cmp     al, 0x07
+    je      .mark_hard
+    cmp     al, 0x08
+    je      .mark_hard
+    cmp     al, 0x09
+    je      .mark_hard
+    cmp     al, 0x0B
+    je      .mark_hard
+    cmp     al, 0x20
+    je      .mark_hard
+    cmp     al, 0x22
+    je      .mark_hard
+    cmp     al, 0x30
+    je      .mark_hard
+    cmp     al, 0x32
+    je      .mark_hard
+    cmp     al, 0x33
+    je      .mark_hard
+    cmp     al, 0x34
+    je      .mark_hard
+    cmp     al, 0x35
+    je      .mark_hard
+    jmp     .advance
+.mark_hard:
+    or      byte [scan_flags], 1
+    jmp     .advance
+.mark_io:
+    or      byte [scan_flags], 2
+.advance:
+    mov     bx, [scan_rem]
+    mov     al, [insn_len]
+    xor     ah, ah
+    cmp     bx, ax
+    jbe     .scan_finish
+    sub     bx, ax
+    mov     [scan_rem], bx
+    add     [scan_addr], ax
+    jmp     .scan_loop
+.scan_finish:
+    mov     word [scan_rem], 0
+.scan_done:
+    mov     al, [scan_flags]
+    xor     ah, ah
+    pop     es
+    pop     ds
+    pop     di
+    pop     si
+    pop     dx
+    pop     cx
+    pop     bx
+    retf
 
 op1_attr:
     db 0x01,0x01,0x01,0x01,0x02,0x04,0x00,0x00,0x01,0x01,0x01,0x01,0x02,0x04,0x00,0x00

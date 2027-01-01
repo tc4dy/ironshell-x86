@@ -199,7 +199,7 @@ The sandbox module (`core/sandbox.asm`) loads at `0x9000` and enforces one of fo
 Pre-execution analysis (v2.1.8) includes:
 
 - **CPUID detection** — verifies CPU supports CPUID before any feature query.
-- **Opcode scanning** — detects `IN`/`OUT`, `CLI`, `STI`, `HLT`, `WBINVD`, `RDMSR`/`WRMSR` across up to 512 bytes of payload. I/O access is recorded as a sandbox violation; privileged opcodes are hard blocked.
+- **Opcode scanning** — decodes instructions with the 16-bit disassembler module and detects `IN`/`OUT`, `CLI`, `STI`, `HLT`, `WBINVD`, `RDMSR`/`WRMSR` across up to 512 bytes of payload. I/O access is recorded as a sandbox violation; privileged opcodes are hard blocked.
 - **Hard blocks** — payloads containing `HLT` or privileged prefixes (`0x0F 0x01`, `0x0F 0x05`–`0x0F 0x0B`, `0x0F 0x20`, `0x0F 0x22`, `0x0F 0x30`, `0x0F 0x32`–`0x0F 0x35`) are blocked regardless of policy (system freeze risk).
 - **IVT snapshot + auto-restore** — all 256 IVT entries are snapshotted before execution. Vector modifications are auto-restored with `CLI`/`STI` interrupt protection to prevent race conditions.
 - **Register integrity** — verifies `SS`, `DS`, `ES`, and `SP` state post-execution; violations increment the policy score penalty.

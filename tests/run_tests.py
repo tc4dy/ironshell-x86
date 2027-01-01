@@ -167,6 +167,10 @@ def run_tests():
         machine.send("fill a000 f4 1")
         out = machine.send("raw")
         check("sandbox blocked raw shellcode" in out, out)
+        machine.send("loadhex a000 eccb")
+        out = machine.send("raw")
+        out = machine.send("sandbox log")
+        check("I/O port access" in out, out)
         machine.send("fill a000 00 512")
 
         out = machine.send("sandbox policy 1")
