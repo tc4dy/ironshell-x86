@@ -285,6 +285,15 @@ sb_pre_exec:
     call    sb_scan_opcodes
     jc      .badop
 
+    cmp     byte [scan_io_flag], 0
+    je      .pass
+    mov     si, msg_io_opcode
+    call    sb_log_violation
+    cmp     byte [active_policy], POLICY_ALLOW_ALL
+    je      .pass
+    inc     word [violation_count]
+
+.pass:
     popa
     clc
     ret
@@ -312,7 +321,7 @@ sb_pre_exec:
 .audit:
     test    byte [payload_flags], EXEC_FLAG_DANGEROUS
     jz      .audit_bounds
-    mov     si, msg_blocked_danger
+    mov     si, msg_audit_danger
     call    sb_log_violation
     inc     word [violation_count]
 .audit_bounds:
@@ -326,6 +335,11 @@ sb_pre_exec:
 .audit_scan:
     call    sb_scan_opcodes
     jc      .audit_badop
+    cmp     byte [scan_io_flag], 0
+    je      .audit_pass
+    mov     si, msg_io_opcode
+    call    sb_log_violation
+    inc     word [violation_count]
     jmp     .audit_pass
 .audit_badop:
     mov     si, msg_bad_opcode
@@ -363,6 +377,7 @@ sb_scan_opcodes:
 
     xor     ax, ax
     mov     es, ax
+    mov     byte [scan_io_flag], 0
     mov     si, SHELLCODE_BASE
     mov     cx, SCAN_DEPTH_MAX
 
@@ -402,11 +417,31 @@ sb_scan_opcodes:
     dec     cx
     cmp     al, 0x01
     je      .priv
+    cmp     al, 0x05
+    je      .priv
+    cmp     al, 0x06
+    je      .priv
+    cmp     al, 0x07
+    je      .priv
+    cmp     al, 0x08
+    je      .priv
     cmp     al, 0x09
+    je      .priv
+    cmp     al, 0x0B
+    je      .priv
+    cmp     al, 0x20
+    je      .priv
+    cmp     al, 0x22
     je      .priv
     cmp     al, 0x30
     je      .priv
     cmp     al, 0x32
+    je      .priv
+    cmp     al, 0x33
+    je      .priv
+    cmp     al, 0x34
+    je      .priv
+    cmp     al, 0x35
     je      .priv
     jmp     .loop
 
@@ -418,6 +453,7 @@ sb_scan_opcodes:
     jmp     .loop
 
 .io:
+    mov     byte [scan_io_flag], 1
     jmp     .loop
 
 .hlt_insn:
@@ -570,6 +606,7 @@ payload_exec_addr   dw SHELLCODE_BASE
 snap_ss             dw 0
 snap_ds             dw 0
 snap_es             dw 0
+scan_io_flag        db 0
 
 ivt_snapshot_ptr    dw  ivt_snapshot, SANDBOX_SEG
 ivt_diff_ptr        dw  ivt_diff_restore, SANDBOX_SEG
@@ -581,6 +618,8 @@ msg_blocked_danger  db "Payload flagged DANGEROUS, blocked by policy", 0
 msg_lockdown        db "Execution denied, LOCKDOWN policy active", 0
 msg_oob             db "Payload address outside permitted region", 0
 msg_bad_opcode      db "Privileged opcode detected in payload scan", 0
+msg_io_opcode       db "I/O port access detected in payload scan", 0
+msg_audit_danger    db "[AUDIT] dangerous payload allowed by policy", 0
 msg_ivt_restored    db "IVT modified, auto-restored to snapshot", 0
 msg_ds_changed      db "Data segment register modified by payload", 0
 msg_es_changed      db "Extra segment register modified by payload", 0

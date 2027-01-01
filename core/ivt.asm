@@ -12,6 +12,8 @@ ivt_snapshot:
     pusha
     push    ds
     push    es
+    pushf
+    cli
     cld
 
     xor     ax, ax
@@ -25,6 +27,7 @@ ivt_snapshot:
 
     mov     byte [ivt_snap_valid], 1
 
+    popf
     pop     es
     pop     ds
     popa
@@ -49,6 +52,7 @@ ivt_diff_restore:
     xor     bx, bx
     xor     dx, dx
 
+    pushf
     cli
 
 .check:
@@ -83,7 +87,7 @@ ivt_diff_restore:
     inc     bx
     loop    .check
 
-    sti
+    popf
 
     mov     [ivt_last_diff_count], dx
     test    dx, dx

@@ -1804,7 +1804,7 @@ str_stats_hdr       db "[SANDBOX] score ", 0
 str_stats_viol      db " violations ", 0
 str_stats_exec      db " execs ", 0
 str_no_sb_log       db "[OK] No sandbox violations logged.", 0
-str_reset_ok        db "[OK] Sandbox policy, score and logs reset.", 0
+str_reset_ok        db "[OK] Sandbox state reset.", 0
 str_theme_ok        db "[OK] Theme applied. Screen redrawn.", 0
 str_filter_ok       db "[OK] Log filter updated.", 0
 str_themes_hdr      db "[THEMES] Available color themes:", 0
