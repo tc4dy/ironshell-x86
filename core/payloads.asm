@@ -41,6 +41,8 @@ payload_dispatch:
     je      payload_speaker
     cmp     ax, 17
     je      payload_vga
+    cmp     ax, 18
+    je      payload_serial
     stc
     ret
 
@@ -1754,6 +1756,96 @@ payload_vga:
     ret
 .vram_fail:
     mov     si, str_vga_fail
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+    popa
+    clc
+    ret
+
+payload_serial:
+    pusha
+    mov     si, str_ser_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    mov     byte [ser_ok], 0
+    mov     dx, 0x3FC
+    in      al, dx
+    mov     [ser_mcr], al
+    and     al, 0x0F
+    or      al, 0x10
+    mov     [ser_loop], al
+    mov     dx, 0x3FC
+    out     dx, al
+    mov     cx, 16
+.drain:
+    mov     dx, 0x3FD
+    in      al, dx
+    test    al, 0x01
+    jz      .drain_done
+    mov     dx, 0x3F8
+    in      al, dx
+    loop    .drain
+.drain_done:
+    mov     cx, 0xFFFF
+.wait_tx:
+    mov     dx, 0x3FD
+    in      al, dx
+    test    al, 0x20
+    jnz     .tx_ready
+    loop    .wait_tx
+    jmp     .restore
+.tx_ready:
+    mov     dx, 0x3F8
+    mov     al, 0xA5
+    out     dx, al
+    mov     cx, 0xFFFF
+.wait_rx:
+    mov     dx, 0x3FD
+    in      al, dx
+    test    al, 0x01
+    jnz     .rx_ready
+    loop    .wait_rx
+    jmp     .restore
+.rx_ready:
+    mov     dx, 0x3F8
+    in      al, dx
+    mov     [ser_rx], al
+    cmp     al, 0xA5
+    jne     .restore
+    mov     byte [ser_ok], 1
+.restore:
+    mov     dx, 0x3FC
+    mov     al, [ser_mcr]
+    out     dx, al
+    mov     si, str_ser_mcr
+    call    log_partial
+    mov     al, [ser_mcr]
+    call    emit_hex_byte_inline
+    mov     si, str_ser_arrow
+    call    log_partial
+    mov     al, [ser_loop]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_ser_loopline
+    call    log_partial
+    cmp     byte [ser_ok], 0
+    je      .fail
+    mov     si, str_ser_pass
+    call    log_partial
+    mov     al, [ser_rx]
+    call    emit_hex_byte_inline
+    mov     si, str_ser_close
+    call    log_partial
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.fail:
+    mov     si, str_ser_fail
     mov     bl, LOG_SLOT_WARN
     call    log_colored
     popa

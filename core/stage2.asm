@@ -2853,7 +2853,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 17], 0x01
 
-    mov     word [payload_count], 18
+    mov     si, str_pl_serial
+    mov     di, payload_names + 18 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 18], 0x01
+
+    mov     word [payload_count], 19
     popa
     pop     es
     ret
@@ -2977,6 +2982,10 @@ vga_col             db 0
 vga_shape           dw 0
 vga_saved           dw 0
 vga_ok              db 0
+ser_mcr             db 0
+ser_loop            db 0
+ser_rx              db 0
+ser_ok              db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -3307,6 +3316,7 @@ str_pl_pit          db "PIC/PIT    - PIC and PIT state probe", 0
 str_pl_keyboard     db "KEYBOARD   - 8042 controller test", 0
 str_pl_speaker      db "SPEAKER    - PIT channel 2 speaker test", 0
 str_pl_vga          db "VGA        - VGA mode and VRAM test", 0
+str_pl_serial       db "SERIAL     - COM1 loopback test", 0
 str_spk_hdr         db "[PAYLOAD:SPEAKER] Testing PIT channel 2:", 0
 str_spk_p61         db "  Port 61 : 0x", 0
 str_spk_arrow       db " -> 0x", 0
@@ -3324,6 +3334,13 @@ str_vga_shape       db " shape=0x", 0
 str_vga_vram        db "  VRAM    : ", 0
 str_vga_pass        db "PASS", 0
 str_vga_fail        db "FAIL", 0
+str_ser_hdr         db "[PAYLOAD:SERIAL] Testing COM1 loopback:", 0
+str_ser_mcr         db "  MCR     : 0x", 0
+str_ser_arrow       db " -> 0x", 0
+str_ser_loopline    db "  Loopback: ", 0
+str_ser_pass        db "PASS (0x", 0
+str_ser_close       db ")", 0
+str_ser_fail        db "FAIL", 0
 str_kbd_hdr         db "[PAYLOAD:KEYBOARD] Probing 8042 controller:", 0
 str_kbd_stat        db "  Status  : 0x", 0
 str_kbd_buf         db "  Buffer  : ", 0

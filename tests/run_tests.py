@@ -281,6 +281,10 @@ def run_tests():
         out = machine.send("run")
         check("PAYLOAD:VGA" in out and "Mode    : 0x" in out and "Cursor  :" in out and "VRAM    : PASS" in out, out)
 
+        machine.send("sel 18")
+        out = machine.send("run")
+        check("PAYLOAD:SERIAL" in out and "MCR     : 0x" in out and "Loopback: PASS (0xA5)" in out, out)
+
         machine.send("theme 3")
         out = machine.send("themes")
         check("HACKER" in out, out)
