@@ -41,7 +41,7 @@
 
 ## Schematic of the Working and Execution Logic
 
-![Scheme](/scheme.svg)
+![Scheme](/assets/scheme.svg)
 
 ---
 
@@ -440,7 +440,7 @@ ironshell-x86/
 ├── assets/
 │   ├── ironshell_x86_banner.svg
 │   ├── scheme.png
-│   ├── scheme2.2.1.svg
+│   │   ├── scheme2.2.1.svg
 │   ├── update_scheme.png
 │   └── readme.txt
 ├── scheme.svg
