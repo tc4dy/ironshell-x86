@@ -300,7 +300,21 @@ input_readline:
     call    input_echo_char
     jmp     .key
 
+.tab_key:
+    test    cx, cx
+    jnz     .complete
+    call    cockpit_toggle_left
+    jmp     .key
+
 .special:
+    cmp     ah, 0x3C
+    je      .toggle_view
+    cmp     ah, 0x3D
+    je      .toggle_zoom
+    cmp     ah, 0x41
+    je      .quick_step
+    cmp     ah, 0x42
+    je      .quick_step
     cmp     ah, 0x48
     je      .hist_up
     cmp     ah, 0x50
