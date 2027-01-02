@@ -1360,6 +1360,606 @@ cmd_show_help:
     popa
     ret
 
+
+command_mode:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .show
+    mov     di, str_mode_rm16
+    call    strcmp_ci
+    jz      .set_rm
+    mov     di, str_mode_pm32
+    call    strcmp_ci
+    jz      .set_pm
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_mode_usage
+    call    log_error_msg
+    popa
+    ret
+.set_rm:
+    mov     byte [work_mode], 0
+    call    disasm_mode_set
+    mov     si, str_mode_now_rm
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    ret
+.set_pm:
+    mov     byte [work_mode], 1
+    call    disasm_mode_set
+    call    pm32_reset_cmd
+    call    pm32_copy_ctx
+    mov     si, str_mode_now_pm
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    ret
+.show:
+    cmp     byte [work_mode], 1
+    je      .show_pm
+    mov     si, str_mode_cur_rm
+    jmp     .show_out
+.show_pm:
+    mov     si, str_mode_cur_pm
+.show_out:
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    popa
+    ret
+
+pm32_reset_cmd:
+    pusha
+    call    far [cs:pm32_reset_ptr]
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    popa
+    ret
+
+pm32_copy_ctx:
+    pusha
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, pm32_ctx
+    call    far [cs:pm32_get_ptr]
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    popa
+    ret
+
+pm32_restore_ctx:
+    pusha
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, pm32_ctx
+    call    far [cs:pm32_set_ptr]
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    popa
+    ret
+
+emit_hex_dword:
+    pusha
+    mov     cx, 8
+.loop:
+    rol     eax, 4
+    push    eax
+    push    cx
+    and     al, 0x0F
+    call    nibble_out
+    pop     cx
+    pop     eax
+    loop    .loop
+    popa
+    ret
+
+disasm_mode_set:
+    pusha
+    mov     al, [work_mode]
+    call    far [cs:disasm_mode_ptr]
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    popa
+    ret
+
+command_raw_pm32:
+    pusha
+    call    snapshot_take
+    call    log_separator
+    mov     si, str_raw_pm_hdr
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    call    pm32_reset_cmd
+    call    far [cs:pm32_run_ptr]
+    call    pm32_copy_ctx
+    cmp     dword [pm32_ctx + 52], 0
+    je      .ok
+    mov     word [last_error], ERR_FAULT
+    mov     si, str_pm32_fault
+    call    log_partial
+    mov     eax, [pm32_ctx + 44]
+    call    emit_hex_dword
+    mov     si, str_pm32_err
+    call    log_partial
+    mov     eax, [pm32_ctx + 48]
+    call    emit_hex_dword
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ERROR
+    call    log_colored
+    mov     si, str_pm32_eip
+    call    log_partial
+    mov     eax, [pm32_ctx + 32]
+    call    emit_hex_dword
+    mov     si, str_pm32_cr2
+    call    log_partial
+    mov     eax, [pm32_ctx + 40]
+    call    emit_hex_dword
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ERROR
+    call    log_colored
+    jmp     .done
+.ok:
+    mov     si, str_raw_pm_ok
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+.done:
+    call    log_separator
+    popa
+    ret
+
+command_step_pm32:
+    pusha
+    call    pm32_copy_ctx
+    mov     eax, [pm32_ctx + 32]
+    cmp     eax, SHELLCODE_BASE
+    jb      .reset
+    cmp     eax, SHELLCODE_LIMIT
+    ja      .reset
+    jmp     .go
+.reset:
+    call    pm32_reset_cmd
+.go:
+    call    snapshot_take
+    call    far [cs:pm32_step_ptr]
+    call    pm32_copy_ctx
+    cmp     dword [pm32_ctx + 52], 2
+    jne     .fault
+    mov     si, str_dbg_step
+    call    log_partial
+    mov     ax, 0x001B
+    call    emit_hex_word
+    mov     si, str_tight_colon
+    call    log_partial
+    mov     eax, [pm32_ctx + 32]
+    call    emit_hex_dword
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    jmp     .done
+.fault:
+    mov     word [last_error], ERR_FAULT
+    mov     si, str_pm32_step_fault
+    call    log_error_msg
+.done:
+    call    ui_draw_statusbar
+    popa
+    ret
+
+command_trace_pm32:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    mov     ax, 8
+    cmp     byte [si], 0
+    je      .count_ok
+    call    parse_decimal_si
+    jc      .bad
+    test    ax, ax
+    jz      .bad
+    cmp     ax, 32
+    ja      .bad
+.count_ok:
+    mov     [dbg_trace_left], ax
+    call    pm32_copy_ctx
+    mov     eax, [pm32_ctx + 32]
+    cmp     eax, SHELLCODE_BASE
+    jb      .reset
+    cmp     eax, SHELLCODE_LIMIT
+    ja      .reset
+    jmp     .go
+.reset:
+    call    pm32_reset_cmd
+.go:
+    mov     word [dbg_trace_count], 0
+    mov     byte [dbg_stop_reason], 1
+.loop:
+    cmp     word [dbg_trace_left], 0
+    je      .stopped
+    call    snapshot_take
+    call    far [cs:pm32_step_ptr]
+    call    pm32_copy_ctx
+    mov     eax, [pm32_ctx + 32]
+    call    dbg_record_ip32
+    dec     word [dbg_trace_left]
+    cmp     dword [pm32_ctx + 52], 2
+    jne     .fault_stop
+    mov     ax, [pm32_ctx + 32]
+    cmp     byte [dbg_break_set], 0
+    je      .loop
+    cmp     ax, [dbg_break]
+    je      .bp_stop
+    jmp     .loop
+.bp_stop:
+    mov     byte [dbg_stop_reason], 2
+    jmp     .stopped
+.fault_stop:
+    mov     byte [dbg_stop_reason], 4
+    mov     word [last_error], ERR_FAULT
+.stopped:
+    mov     si, str_dbg_trace
+    call    log_partial
+    cmp     byte [dbg_stop_reason], 2
+    je      .r_bp
+    cmp     byte [dbg_stop_reason], 4
+    je      .r_fault
+    mov     si, str_dbg_reason_lim
+    jmp     .r_out
+.r_bp:
+    mov     si, str_dbg_reason_bp
+    jmp     .r_out
+.r_fault:
+    mov     si, str_dbg_reason_fault
+.r_out:
+    call    log_partial
+    mov     si, str_dbg_at
+    call    log_partial
+    mov     eax, [pm32_ctx + 32]
+    call    emit_hex_dword
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    xor     bp, bp
+.list_loop:
+    cmp     bp, [dbg_trace_count]
+    jae     .done
+    mov     si, str_dbg_tr_item
+    call    log_partial
+    mov     si, dbg_trace_buf
+    mov     ax, bp
+    shl     ax, 1
+    add     si, ax
+    mov     ax, [si]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    inc     bp
+    jmp     .list_loop
+.done:
+    call    ui_draw_statusbar
+    popa
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_dbg_trace_usage
+    call    log_error_msg
+    popa
+    ret
+
+dbg_record_ip32:
+    push    ax
+    push    bx
+    push    si
+    mov     bx, [dbg_trace_count]
+    cmp     bx, 32
+    jae     .done
+    mov     ax, bx
+    shl     ax, 1
+    mov     si, dbg_trace_buf
+    add     si, ax
+    mov     ax, [pm32_ctx + 32]
+    mov     [si], ax
+    inc     word [dbg_trace_count]
+.done:
+    pop     si
+    pop     bx
+    pop     ax
+    ret
+
+command_regs_pm32:
+    pusha
+    call    pm32_copy_ctx
+    mov     si, str_dbg_regs_hdr
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    mov     si, str_pm_eax
+    call    log_partial
+    mov     eax, [pm32_ctx + 0]
+    call    emit_hex_dword
+    mov     si, str_pm_ebx
+    call    log_partial
+    mov     eax, [pm32_ctx + 4]
+    call    emit_hex_dword
+    mov     si, str_pm_ecx
+    call    log_partial
+    mov     eax, [pm32_ctx + 8]
+    call    emit_hex_dword
+    mov     si, str_pm_edx
+    call    log_partial
+    mov     eax, [pm32_ctx + 12]
+    call    emit_hex_dword
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_pm_esi
+    call    log_partial
+    mov     eax, [pm32_ctx + 16]
+    call    emit_hex_dword
+    mov     si, str_pm_edi
+    call    log_partial
+    mov     eax, [pm32_ctx + 20]
+    call    emit_hex_dword
+    mov     si, str_pm_ebp
+    call    log_partial
+    mov     eax, [pm32_ctx + 24]
+    call    emit_hex_dword
+    mov     si, str_pm_esp
+    call    log_partial
+    mov     eax, [pm32_ctx + 28]
+    call    emit_hex_dword
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_pm_eip
+    call    log_partial
+    mov     eax, [pm32_ctx + 32]
+    call    emit_hex_dword
+    mov     si, str_pm_efl
+    call    log_partial
+    mov     eax, [pm32_ctx + 36]
+    call    emit_hex_dword
+    mov     si, str_pm_cr2l
+    call    log_partial
+    mov     eax, [pm32_ctx + 40]
+    call    emit_hex_dword
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_pm_segs
+    call    log_partial
+    mov     ax, [pm32_ctx + 56]
+    call    emit_hex_word
+    mov     si, str_pm_ds
+    call    log_partial
+    mov     ax, [pm32_ctx + 58]
+    call    emit_hex_word
+    mov     si, str_pm_ss
+    call    log_partial
+    mov     ax, [pm32_ctx + 66]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     eax, [pm32_ctx + 32]
+    cmp     eax, SHELLCODE_BASE
+    jb      .done
+    cmp     eax, SHELLCODE_LIMIT
+    ja      .done
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, disasm_buf
+    mov     ax, [pm32_ctx + 32]
+    call    far [cs:disasm_ptr]
+    test    ax, ax
+    jz      .done
+    mov     si, str_dbg_nextline
+    call    log_partial
+    mov     si, disasm_buf
+    mov     bl, LOG_SLOT_BRIGHT
+    call    log_colored
+.done:
+    popa
+    ret
+
+snapshot_take:
+    pusha
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    cmp     byte [work_mode], 1
+    jne     .rm_state
+    call    pm32_copy_ctx
+    mov     si, pm32_ctx
+    mov     di, snap_state
+    mov     cx, 96
+    cld
+    rep     movsb
+    mov     byte [snap_state + 92], 1
+    jmp     .send
+.rm_state:
+    mov     di, snap_state
+    mov     cx, 96
+    xor     al, al
+    cld
+    rep     stosb
+    mov     ax, [dbg_ax]
+    mov     [snap_state + 0], ax
+    mov     ax, [dbg_bx]
+    mov     [snap_state + 4], ax
+    mov     ax, [dbg_cx]
+    mov     [snap_state + 8], ax
+    mov     ax, [dbg_dx]
+    mov     [snap_state + 12], ax
+    mov     ax, [dbg_si]
+    mov     [snap_state + 16], ax
+    mov     ax, [dbg_di]
+    mov     [snap_state + 20], ax
+    mov     ax, [dbg_bp]
+    mov     [snap_state + 24], ax
+    mov     ax, [dbg_sp]
+    mov     [snap_state + 28], ax
+    mov     ax, [dbg_ds]
+    mov     [snap_state + 32], ax
+    mov     ax, [dbg_es]
+    mov     [snap_state + 36], ax
+    mov     ax, [dbg_cs]
+    mov     [snap_state + 40], ax
+    mov     ax, [dbg_ip]
+    mov     [snap_state + 44], ax
+    mov     ax, [dbg_flags]
+    mov     [snap_state + 48], ax
+    mov     byte [snap_state + 92], 0
+.send:
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     si, snap_state
+    xor     al, al
+    call    far [cs:snap_take_ptr]
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    popa
+    ret
+
+command_undo:
+    pusha
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    mov     di, snap_state
+    call    far [cs:snap_undo_ptr]
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    jc      .none
+    cmp     byte [snap_state + 92], 1
+    je      .pm
+    mov     ax, [snap_state + 0]
+    mov     [dbg_ax], ax
+    mov     ax, [snap_state + 4]
+    mov     [dbg_bx], ax
+    mov     ax, [snap_state + 8]
+    mov     [dbg_cx], ax
+    mov     ax, [snap_state + 12]
+    mov     [dbg_dx], ax
+    mov     ax, [snap_state + 16]
+    mov     [dbg_si], ax
+    mov     ax, [snap_state + 20]
+    mov     [dbg_di], ax
+    mov     ax, [snap_state + 24]
+    mov     [dbg_bp], ax
+    mov     ax, [snap_state + 28]
+    mov     [dbg_sp], ax
+    mov     ax, [snap_state + 32]
+    mov     [dbg_ds], ax
+    mov     ax, [snap_state + 36]
+    mov     [dbg_es], ax
+    mov     ax, [snap_state + 40]
+    mov     [dbg_cs], ax
+    mov     ax, [snap_state + 44]
+    mov     [dbg_ip], ax
+    mov     ax, [snap_state + 48]
+    mov     [dbg_flags], ax
+    mov     si, str_undo_rm_ok
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    ret
+.pm:
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, snap_state
+    call    far [cs:pm32_set_ptr]
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    call    pm32_copy_ctx
+    mov     si, str_undo_pm_ok
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    ret
+.none:
+    mov     word [last_error], ERR_OOB
+    mov     si, str_undo_none
+    call    log_error_msg
+    popa
+    ret
+
+command_asm:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    parse_hex_word_si
+    jc      .usage
+    mov     [edit_addr], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    push    si
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    pop     si
+    mov     bx, [edit_addr]
+    mov     al, [work_mode]
+    call    far [cs:asm_line_ptr]
+    mov     cx, STAGE2_SEG
+    mov     ds, cx
+    mov     es, cx
+    jc      .bad
+    mov     [edit_len], ax
+    push    ax
+    mov     si, str_asm_ok
+    call    log_partial
+    pop     ax
+    call    log_decimal
+    mov     si, str_asm_at
+    call    log_partial
+    mov     ax, [edit_addr]
+    call    emit_hex_word
+    mov     si, str_asm_bytes
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, disasm_buf
+    mov     ax, [edit_addr]
+    call    far [cs:disasm_ptr]
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    test    ax, ax
+    jz      .done
+    mov     si, str_asm_sep
+    call    log_partial
+    mov     si, disasm_buf
+    mov     bl, LOG_SLOT_BRIGHT
+    call    log_colored
+    jmp     .done
+.usage:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_asm_usage
+    call    log_error_msg
+    jmp     .done
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_asm_err
+    call    log_error_msg
+.done:
+    popa
+    ret
+
 cmd_select:
     pusha
     mov     si, input_buf
@@ -1518,7 +2118,12 @@ command_disasm:
     ret
 
 command_raw:
+    cmp     byte [work_mode], 1
+    jne     .rm_path
+    jmp     command_raw_pm32
+.rm_path:
     pusha
+    call    snapshot_take
     call    log_separator
     mov     si, str_raw_dispatch
     mov     bl, LOG_SLOT_ACCENT
