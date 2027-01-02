@@ -13,14 +13,21 @@ SANDBOX  := sandbox.bin
 THEME    := theme.bin
 FILTER   := filter.bin
 DISASM   := disasm.bin
+PM32     := pm32.bin
+ASM      := asm.bin
+SNAP     := snap.bin
 
 STAGE1_SECTOR   := 0
 LOADER_SECTOR   := 1
-STAGE2_SECTOR   := 5
-SANDBOX_SECTOR  := 133
-THEME_SECTOR    := 149
-FILTER_SECTOR   := 151
-DISASM_SECTOR   := 153
+MODULE_TABLE_SECTOR := 5
+STAGE2_SECTOR   := 6
+SANDBOX_SECTOR  := 134
+THEME_SECTOR    := 150
+FILTER_SECTOR   := 152
+DISASM_SECTOR   := 154
+PM32_SECTOR     := 178
+ASM_SECTOR      := 210
+SNAP_SECTOR     := 226
 
 NASMFLAGS := -f bin
 
