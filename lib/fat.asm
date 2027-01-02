@@ -651,7 +651,7 @@ fat_cmd_df:
     mov     word [fat_df_scan], 2
 .scan:
     mov     ax, [fat_df_scan]
-    cmp     ax, FAT_TOTAL_SECTORS - FAT_DATA_LBA + 2
+    cmp     ax, [fat_max_cluster]
     jae     .done_scan
     call    fat_table_get
     test    ax, ax
