@@ -358,11 +358,12 @@ ui_vga_puts:
     pop     si
     ret
 
-str_title           db "  SX-SANDBOX  >>  SHELLCODE EXECUTION & ANALYSIS ENVIRONMENT", 0
-str_build           db "BUILD 2.2.0", 0
-str_subtitle        db "Arch: x86-16  |  Mode: Real  |  BIOS: Legacy INT  |  Target: 0xA000", 0
-str_panel_payloads  db "PAYLOADS", 0
-str_panel_log       db "EXECUTION LOG", 0
+str_title           db "  IRONSHELL-X86  |  BARE-METAL SHELLCODE SANDBOX & DEBUGGER", 0
+str_build           db "BUILD 2.2.1", 0
+str_subtitle        db "  16/32-bit hybrid  |  ring3 paging  |  live disasm  |  time-travel undo", 0
+str_panel_payloads  db "DISASM / EDIT", 0
+str_panel_lower     db " STACK / HEX / LOG ", 0
+str_panel_log       db "REGISTERS / FLAGS", 0
 str_status_policy   db "  policy ", 0
 str_status_score    db "  score ", 0
 str_status_theme    db "  theme ", 0
