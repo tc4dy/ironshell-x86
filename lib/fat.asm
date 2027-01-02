@@ -88,6 +88,46 @@ fat_format_name:
     popa
     ret
 
+fat_cmd_df:
+    pusha
+    call    fat_load_table
+    jc      .readerr
+    mov     word [fat_df_free], 0
+    mov     word [fat_df_scan], 2
+.scan:
+    mov     ax, [fat_df_scan]
+    cmp     ax, FAT_TOTAL_SECTORS - FAT_DATA_LBA + 2
+    jae     .done_scan
+    call    fat_table_get
+    test    ax, ax
+    jnz     .used
+    inc     word [fat_df_free]
+.used:
+    inc     word [fat_df_scan]
+    jmp     .scan
+.done_scan:
+    mov     si, str_fat_df_free
+    call    log_partial
+    mov     ax, [fat_df_free]
+    call    log_decimal
+    mov     si, str_fat_df_kb
+    call    log_partial
+    mov     ax, [fat_df_free]
+    shr     ax, 1
+    call    log_decimal
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    popa
+    clc
+    ret
+.readerr:
+    mov     si, str_fat_read_err
+    call    log_error_msg
+    popa
+    stc
+    ret
+
 fat_cmd_ls:
     pusha
     mov     si, str_fat_ls_hdr
@@ -1435,6 +1475,8 @@ fat_st_used      dw 0
 fat_st_size      dd 0
 fat_close_existing dw 0
 fat_close_old    dw 0
+fat_df_free      dw 0
+fat_df_scan      dw 0
 fat_st_buf       times 512 db 0
 fat_remain       dw 0
 fat_cluster      dw 0
@@ -1481,5 +1523,7 @@ str_fat_root_full db "[ERR] Root directory is full.", 0
 str_fat_write_err db "[ERR] FAT sector write failed.", 0
 str_fat_save_ok  db "[FAT] saved ", 0
 str_fat_save_as  db " bytes as ", 0
+str_fat_df_free  db "[DF] free clusters: ", 0
+str_fat_df_kb    db "  free KB: ", 0
 
 %endif
