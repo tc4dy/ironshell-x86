@@ -287,22 +287,40 @@ Every payload is pre-scanned by `sandbox_entry` before dispatch and post-audited
 0x00400 – 0x004FF  BIOS Data Area (BDA)
 0x07C00 – 0x07DFF  boot/stage1.asm     MBR bootloader (512 bytes)
 0x07E00 – 0x085FF  boot/loader.asm     Loader module (2048 bytes)
-0x09000 – 0x0AFFF  core/sandbox.asm    Protection & analysis layer (8192 bytes)
-0x0A000 – 0x0AFFF  [EXEC]              Shellcode injection target
+0x09000 – 0x0AFFF  core/sandbox.asm    Protection & analysis layer (4096 bytes)
+0x0A000 – 0x0AFFF  [EXEC]              Shellcode injection target (4 KiB page)
 0x0B000 – 0x0B3FF  lib/theme.asm       Theme engine (1024 bytes)
 0x0B800 – 0x0BFFF  VGA Text Memory     (80×25, mode 0x03)
 0x0C000 – 0x0C3FF  lib/filter.asm      Log filter module (1024 bytes)
 0x10000 – 0x1FFFF  core/stage2.asm     Execution engine + TUI (65536 bytes)
-0x20000 – 0x22FFF  lib/disasm.asm      Disassembler module (12288 bytes)
+0x20000 – 0x22FFF  lib/disasm.asm      Mode-aware disassembler (12288 bytes)
+0x24000 – 0x27FFF  core/pm32.asm       Ring 3 protected-mode engine (16384 bytes)
+0x28000 – 0x29FFF  core/asm.asm        Mini assembler (8192 bytes)
+0x2C000 – 0x2DFFF  core/snap.asm       Time-travel snapshot engine (8192 bytes)
+0x30000 – 0x33FFF  runtime paging tables, GDT/IDT/TSS and kernel stack
+0x6000  – 0x6FFF  user stack page for pm32 execution and snapshots
+above 1 MiB        E820-verified 32-entry time-travel ring buffer (256 KiB)
 
-FAT12 disk layout:
-  sectors 0-176    reserved for BPB, stage1, loader and system modules
-  sectors 177-194  FAT1 and FAT2
-  sectors 195-208  root directory
-  sectors 209-2879 data clusters
+Disk image (FAT12, 2880 sectors):
+  sectors 0        stage1 MBR + BPB
+  sectors 1-4      loader
+  sector  5        module table (IRMT)
+  sectors 6-133    stage2
+  sectors 134-149  sandbox
+  sectors 150-151  theme
+  sectors 152-153  filter
+  sectors 154-177  disassembler
+  sectors 178-209  pm32 engine
+  sectors 210-225  mini assembler
+  sectors 226-241  snapshot engine
+  sectors 242-255  reserved
+  sectors 256-264  FAT1
+  sectors 265-273  FAT2
+  sectors 274-287  root directory
+  sectors 288-2879 data clusters
 ```
 
-> **Note:** `stage2.asm` is relocated to `0x10000` (Segment `0x1000`) to resolve memory overlaps with the sandbox and UI modules, leaving a clean 64KB workspace.
+> **Note:** `stage2.asm` is relocated to `0x10000` (Segment `0x1000`). The loader reads the BPB-driven module table at sector 5, verifies each module checksum and loads the new `pm32`, `asm` and `snap` modules from the reserved area. `lib/fat.asm` derives FAT, root and data offsets from the processed BPB fields instead of hardcoded sector numbers.
 
 ---
 
