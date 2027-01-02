@@ -254,3 +254,131 @@ copy_to_high:
     mov     ds, ax
     mov     es, ax
     popf
+    pop     ebx
+    pop     ax
+    ret
+
+copy_from_high:
+    push    ax
+    push    ebx
+    pushf
+    cli
+    call    unreal_enter
+    cld
+.loop:
+    test    ecx, ecx
+    jz      .done
+    mov     eax, [ds:esi]
+    mov     [es:edi], eax
+    add     esi, 4
+    add     edi, 4
+    sub     ecx, 4
+    jmp     .loop
+.done:
+    mov     ax, SNAP_SEG
+    mov     ds, ax
+    mov     es, ax
+    popf
+    pop     ebx
+    pop     ax
+    ret
+
+unreal_enter:
+    lgdt    [cs:gdtr_src]
+    mov     eax, cr0
+    or      al, 1
+    mov     cr0, eax
+    jmp     dword 0x08:unreal_pm
+BITS 16
+unreal_pm:
+    mov     ax, 0x10
+    mov     ds, ax
+    mov     es, ax
+    mov     fs, ax
+    mov     gs, ax
+    mov     eax, cr0
+    and     al, 0xFE
+    mov     cr0, eax
+    jmp     0x2C00:unreal_rm
+unreal_rm:
+    ret
+
+snap_ensure_a20:
+    push    ds
+    push    es
+    pusha
+    xor     ax, ax
+    mov     ds, ax
+    mov     es, ax
+    mov     al, [ds:0x07A0]
+    mov     [cs:saved_low], al
+    mov     bx, 0xFFFF
+    mov     es, bx
+    mov     al, [es:0x07B0]
+    mov     [cs:saved_high], al
+    mov     byte [ds:0x07A0], 0x00
+    mov     byte [es:0x07B0], 0xFF
+    cmp     byte [ds:0x07A0], 0xFF
+    jne     .is_on
+    mov     dx, 0x92
+    in      al, dx
+    test    al, 0x02
+    jnz     .check_again
+    or      al, 0x02
+    and     al, 0xFE
+    out     dx, al
+.check_again:
+    mov     byte [ds:0x07A0], 0x00
+    mov     byte [es:0x07B0], 0xFF
+    cmp     byte [ds:0x07A0], 0xFF
+    jne     .is_on
+    mov     ax, 0x2401
+    int     0x15
+    mov     byte [ds:0x07A0], 0x00
+    mov     byte [es:0x07B0], 0xFF
+    cmp     byte [ds:0x07A0], 0xFF
+    jne     .is_on
+    mov     al, [cs:saved_low]
+    mov     [ds:0x07A0], al
+    mov     al, [cs:saved_high]
+    mov     [es:0x07B0], al
+    popa
+    pop     es
+    pop     ds
+    stc
+    ret
+.is_on:
+    mov     al, [cs:saved_low]
+    mov     [ds:0x07A0], al
+    mov     al, [cs:saved_high]
+    mov     [es:0x07B0], al
+    popa
+    pop     es
+    pop     ds
+    clc
+    ret
+
+saved_low   db 0
+saved_high  db 0
+
+gdt_base:
+    dq      0
+    dw      0xFFFF
+    dw      ((SNAP_ORG & 0xFFFF) + 0)
+    db      ((SNAP_ORG >> 16) & 0xFF)
+    db      0x9A
+    db      0x00
+    db      ((SNAP_ORG >> 24) & 0xFF)
+    dw      0xFFFF
+    dw      0x0000
+    db      0x00
+    db      0x92
+    db      0xCF
+    db      0x00
+gdt_end:
+
+gdtr_src:
+    dw      (gdt_end - gdt_base - 1)
+    dd      (SNAP_ORG + gdt_base)
+
+times SNAP_MAX_BYTES - ($ - $$) db 0
