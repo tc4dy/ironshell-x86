@@ -393,6 +393,8 @@ def run_tests():
         check("loaded 4 bytes from X.BIN" in out, out)
         out = machine.send("rename docs/other x.bin")
         check("Cross-directory rename is not supported" in out, out)
+        out = machine.send("echo merhaba dunya")
+        check("merhaba dunya" in out, out)
         out = machine.send("rm docs/h.txt")
         check("deleted H.TXT" in out, out)
         out = machine.send("ls docs")
