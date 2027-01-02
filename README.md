@@ -254,7 +254,7 @@ The filter engine loads as a standalone module at **0xC000**. Filtering is appli
 
 ---
 
-## [#] Sandbox v2.2.0
+## [#] Sandbox v2.2.1
 
 The sandbox module (`core/sandbox.asm`) loads at `0x9000` and enforces one of four active policies:
 
