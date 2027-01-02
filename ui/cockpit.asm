@@ -494,3 +494,252 @@ cockpit_draw_lower:
     mov     di, cockpit_vals
 .hex_fetch:
     mov     al, [ds:si]
+    mov     [di], al
+    inc     si
+    inc     di
+    loop    .hex_fetch
+    pop     ds
+    mov     ax, VGA_SEG
+    mov     es, ax
+    mov     ax, [log_start]
+    mov     cx, 46
+    call    vga_row_col
+    mov     di, ax
+    mov     ax, [cockpit_regs + 2]
+    mov     si, cockpit_line
+    push    di
+    mov     di, cockpit_line
+    call    hex_word_to_str
+    mov     byte [di], ':'
+    inc     di
+    mov     byte [di], ' '
+    inc     di
+    xor     bx, bx
+.hex_build:
+    mov     al, [cockpit_vals + bx]
+    call    hex_byte_to_str
+    mov     byte [di], ' '
+    inc     di
+    inc     bx
+    cmp     bx, 8
+    jb      .hex_build
+    mov     byte [di], 0
+    pop     di
+    mov     si, cockpit_line
+    mov     ah, [th_normal]
+    call    vga_out
+    add     dword [cockpit_regs + 0], 8
+    inc     word [log_start]
+    jmp     .hex_loop
+.stack:
+    mov     al, [th_dim]
+    mov     [fill_attr], al
+    mov     ax, PANEL_START_ROW + 9
+    mov     bx, 7
+    mov     cx, 46
+    mov     dx, 33
+    call    fill_area
+    mov     ax, VGA_SEG
+    mov     es, ax
+    mov     word [log_start], PANEL_START_ROW + 9
+    cmp     byte [work_mode], 1
+    jne     .stk_rm
+    mov     eax, [pm32_ctx + 28]
+    jmp     .stk_have
+.stk_rm:
+    movzx   eax, word [dbg_sp]
+.stk_have:
+    and     eax, 0xFFFFFFFC
+    mov     [cockpit_regs + 0], eax
+.stk_loop:
+    cmp     word [log_start], PANEL_END_ROW
+    jge     .done
+    push    ds
+    xor     ax, ax
+    mov     ds, ax
+    mov     si, [cockpit_regs + 0]
+    mov     eax, [ds:si]
+    mov     [cockpit_vals], eax
+    mov     eax, [ds:si + 4]
+    mov     [cockpit_vals + 4], eax
+    pop     ds
+    mov     ax, VGA_SEG
+    mov     es, ax
+    mov     ax, [log_start]
+    mov     cx, 46
+    call    vga_row_col
+    mov     di, ax
+    push    di
+    mov     di, cockpit_line
+    mov     ax, [cockpit_regs + 2]
+    call    hex_word_to_str
+    mov     byte [di], ':'
+    inc     di
+    mov     byte [di], ' '
+    inc     di
+    mov     eax, [cockpit_vals]
+    call    cockpit_hex8
+    mov     byte [di], ' '
+    inc     di
+    mov     eax, [cockpit_vals + 4]
+    call    cockpit_hex8
+    mov     byte [di], 0
+    pop     di
+    mov     si, cockpit_line
+    mov     ah, [th_normal]
+    call    vga_out
+    add     dword [cockpit_regs + 0], 8
+    inc     word [log_start]
+    jmp     .stk_loop
+.done:
+    pop     es
+    popa
+    ret
+
+cockpit_redraw_log:
+    pusha
+    push    es
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    cmp     byte [log_zoom], 1
+    jne     .normal
+    mov     word [log_top], PANEL_START_ROW + 1
+    mov     word [log_left], 1
+    mov     word [log_width], 78
+    mov     word [log_height], 15
+    jmp     .draw
+.normal:
+    cmp     byte [right_view], 2
+    jne     .exit
+    mov     word [log_top], PANEL_START_ROW + 9
+    mov     word [log_left], 46
+    mov     word [log_width], 33
+    mov     word [log_height], 7
+.draw:
+    mov     al, [th_dim]
+    mov     [fill_attr], al
+    mov     ax, [log_top]
+    mov     bx, [log_height]
+    mov     cx, [log_left]
+    mov     dx, [log_width]
+    call    fill_area
+    mov     ax, VGA_SEG
+    mov     es, ax
+    mov     ax, [log_line_count]
+    mov     cx, [log_height]
+    cmp     ax, cx
+    jle     .zero
+    sub     ax, cx
+    jmp     .have
+.zero:
+    xor     ax, ax
+.have:
+    mov     bx, [log_scroll_offset]
+    cmp     bx, ax
+    jbe     .ok
+    mov     bx, ax
+    mov     [log_scroll_offset], bx
+.ok:
+    sub     ax, bx
+    mov     [log_start], ax
+    xor     bp, bp
+.render:
+    cmp     bp, [log_height]
+    jge     .exit
+    mov     ax, [log_start]
+    cmp     ax, [log_line_count]
+    jge     .exit
+    mov     bx, ax
+    mov     al, [log_colors + bx]
+    call    filter_match_selected
+    jc      .skip
+    push    bp
+    mov     ax, [log_top]
+    add     ax, bp
+    mov     cx, [log_left]
+    call    vga_row_col
+    mov     di, ax
+    pop     bp
+    mov     ax, [log_start]
+    mov     bx, LOG_LINE_LEN
+    mul     bx
+    mov     si, log_buf
+    add     si, ax
+    mov     ax, [log_start]
+    mov     bx, ax
+    mov     al, [log_colors + bx]
+    xor     ah, ah
+    add     ax, th_normal
+    mov     bx, ax
+    mov     ah, [bx]
+    mov     cx, [log_width]
+.copy:
+    lodsb
+    test    al, al
+    jz      .skip
+    mov     [es:di], ax
+    add     di, 2
+    dec     cx
+    jnz     .copy
+.skip:
+    inc     word [log_start]
+    inc     bp
+    jmp     .render
+.exit:
+    pop     es
+    popa
+    ret
+
+cockpit_toggle_left:
+    xor     byte [left_mode], 1
+    call    cockpit_draw_left
+    ret
+
+cockpit_cycle_view:
+    inc     byte [right_view]
+    cmp     byte [right_view], 3
+    jb      .ok
+    mov     byte [right_view], 0
+.ok:
+    call    cockpit_draw_lower
+    ret
+
+cockpit_toggle_zoom:
+    xor     byte [log_zoom], 1
+    call    cockpit_refresh
+    ret
+
+cockpit_refresh:
+    pusha
+    call    ui_draw_frame
+    cmp     byte [log_zoom], 1
+    jne     .normal
+    call    cockpit_redraw_log
+    jmp     .tail
+.normal:
+    call    cockpit_draw_left
+    call    cockpit_draw_regs
+    call    cockpit_draw_lower
+.tail:
+    call    ui_draw_statusbar
+    call    ui_draw_prompt
+    popa
+    ret
+
+str_cp_rm16     db "MODE RM16", 0
+str_cp_pm32     db "MODE PM32", 0
+str_cp_cs       db " CS=", 0
+str_cp_cr2      db "CR2=", 0
+str_cp_ss       db "SP=", 0
+str_cp_eax      db "EAX=", 0
+str_cp_ebx      db "EBX=", 0
+str_cp_ecx      db "ECX=", 0
+str_cp_edx      db "EDX=", 0
+str_cp_esi      db "ESI=", 0
+str_cp_edi      db "EDI=", 0
+str_cp_ebp      db "EBP=", 0
+str_cp_esp      db "ESP=", 0
+str_cp_eip      db "EIP=", 0
+str_cp_efl      db "EFL=", 0
+
+%endif
