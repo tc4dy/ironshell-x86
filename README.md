@@ -428,17 +428,22 @@ ironshell-x86/
 │   ├── serial.asm          # COM1 serial output
 │   ├── string.asm          # String manipulation
 │   └── theme.asm           # Color theme engine
+├── tools/
+│   ├── mkfat.py            # FAT12 sample files and geometry
+│   └── mkmodtable.py       # BPB module table generator
 ├── ui/
-│   ├── input.asm           # Keyboard and history
+│   ├── cockpit.asm         # 4-panel live cockpit renderer
+│   ├── input.asm           # Keyboard, special keys and history
 │   ├── log.asm             # Ring buffer log
 │   ├── menu.asm            # TUI frames and panels
 │   └── screen.asm          # VGA text mode routines
 ├── assets/
 │   ├── ironshell_x86_banner.svg
 │   ├── scheme.png
-│   ├── scheme2.2.0.svg
+│   ├── scheme2.2.1.svg
 │   ├── update_scheme.png
 │   └── readme.txt
+├── scheme.svg
 ├── .gitignore
 ├── autosetup.sh
 ├── CHANGELOG.md
@@ -451,7 +456,22 @@ ironshell-x86/
 
 ## Version History
 
-**v2.2.0** — current
+**v2.2.1** — current
+
+### added
+
+- hybrid mode command for rm16 and pm32
+- ring 3 protected mode execution with gdt idt tss and paging
+- runtime nx pae detection with p5 legacy fallback report
+- four panel focused cockpit with live disasm regs stack hex log
+- tab f2 f3 f7 f8 cockpit hotkeys and f3 log zoom
+- table driven x86 16 and 32 bit mini assembler command
+- extended memory time travel snapshots and undo command
+- 32 step ring buffer with a20 check and unreal mode copies
+- bpb based module table loader layout with 256 reserved sectors
+- new pm32 asm and snap modules plus updated serial tests
+
+**v2.2.1** — previous
 
 ### added
 
