@@ -475,8 +475,7 @@ dispatch_cmd:
             jmp .done
 
 .done:
-    call    ui_draw_statusbar
-    call    ui_draw_prompt
+    call    cockpit_refresh
     popa
     ret
 
