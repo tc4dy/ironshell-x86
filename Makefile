@@ -41,13 +41,15 @@ check:
 	@command -v $(NDISASM) >/dev/null 2>&1 || { printf '  [ERR] ndisasm not found. It is bundled with nasm.\n'; exit 1; }
 	@printf '  [OK]    All tools present.\n'
 
-$(IMAGE): $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) tools/mkfat.py
+$(IMAGE): $(STAGE1) $(LOADER) build/modtable.bin $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) $(PM32) $(ASM) $(SNAP) tools/mkfat.py
 	@printf '  [IMG]   Creating blank disk image (%d sectors, %d KB)...\n' $(SECTORS) $$(( $(SECTORS) / 2 ))
 	@$(DD) if=/dev/zero of=$(IMAGE) bs=512 count=$(SECTORS) status=none
 	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(STAGE1)" $(STAGE1_SECTOR)
 	@$(DD) if=$(STAGE1) of=$(IMAGE) bs=512 seek=$(STAGE1_SECTOR) conv=notrunc status=none
 	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(LOADER)" $(LOADER_SECTOR)
 	@$(DD) if=$(LOADER) of=$(IMAGE) bs=512 seek=$(LOADER_SECTOR) conv=notrunc status=none
+	@printf '  [IMG]   Writing %-12s -> sector %d\n' "modtable.bin" $(MODULE_TABLE_SECTOR)
+	@$(DD) if=build/modtable.bin of=$(IMAGE) bs=512 seek=$(MODULE_TABLE_SECTOR) conv=notrunc status=none
 	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(STAGE2)" $(STAGE2_SECTOR)
 	@$(DD) if=$(STAGE2) of=$(IMAGE) bs=512 seek=$(STAGE2_SECTOR) conv=notrunc status=none
 	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(SANDBOX)" $(SANDBOX_SECTOR)
