@@ -3,6 +3,79 @@
 %ifndef LIB_FAT_ASM
 %define LIB_FAT_ASM
 
+fat_init:
+    pusha
+    push    ds
+    push    es
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    xor     ax, ax
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .fail
+    mov     si, fat_buf
+    mov     ax, [si + 11]
+    mov     [fat_bytes_sec], ax
+    test    ax, ax
+    jz      .fail
+    mov     al, [si + 13]
+    mov     [fat_spc], al
+    test    al, al
+    jz      .fail
+    mov     ax, [si + 14]
+    mov     [fat_rsvd], ax
+    mov     al, [si + 16]
+    mov     [fat_num_fats], al
+    mov     ax, [si + 17]
+    mov     [fat_root_entries], ax
+    mov     ax, [si + 19]
+    mov     [fat_total_secs], ax
+    mov     ax, [si + 22]
+    mov     [fat_fat_secs], ax
+    test    ax, ax
+    jz      .fail
+
+    mov     ax, [fat_root_entries]
+    shl     ax, 5
+    xor     dx, dx
+    mov     bx, [fat_bytes_sec]
+    add     ax, bx
+    dec     ax
+    jc      .fail
+    div     bx
+    mov     [fat_root_secs], ax
+
+    xor     ax, ax
+    mov     al, [fat_num_fats]
+    mul     word [fat_fat_secs]
+    add     ax, [fat_rsvd]
+    mov     [fat_root_lba], ax
+    add     ax, [fat_root_secs]
+    mov     [fat_data_lba], ax
+
+    mov     ax, [fat_total_secs]
+    sub     ax, [fat_data_lba]
+    xor     dx, dx
+    xor     bx, bx
+    mov     bl, [fat_spc]
+    div     bx
+    add     ax, 2
+    mov     [fat_max_cluster], ax
+    add     ax, 2
+    mov     [fat_guard_limit], ax
+    pop     es
+    pop     ds
+    popa
+    clc
+    ret
+.fail:
+    pop     es
+    pop     ds
+    popa
+    stc
+    ret
+
 fat_read_sector:
     pusha
     push    ds
