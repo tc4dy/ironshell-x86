@@ -355,22 +355,16 @@ fatal_disk:
 
 status_row      db 5
 
-str_banner      db "  SX-SANDBOX  |  SHELLCODE EXECUTION ENVIRONMENT  |  v2.2.0  |  x86 BARE-METAL", 0
-str_banner_sub  db "Loader v2.2.0  >>  Initializing subsystems...", 0
+str_banner      db "  SX-SANDBOX  |  SHELLCODE EXECUTION ENVIRONMENT  |  v2.2.1  |  x86 BARE-METAL", 0
+str_banner_sub  db "Loader v2.2.1  >>  Initializing subsystems...", 0
 str_progress    db "LOADING  [", 0
 
 msg_a20_state     db "[*] A20 address gate is enabled.", 0
 msg_a20_fail      db "[!] A20 gate could not be enabled.", 0
-msg_load_stage2   db "[*] Loading execution engine (stage2)...", 0
-msg_load_sandbox  db "[*] Loading sandbox protection layer...", 0
-msg_load_theme    db "[*] Loading theme engine...", 0
-msg_load_filter   db "[*] Loading log filter module...", 0
-msg_load_disasm   db "[*] Loading disassembler module...", 0
+msg_load_table    db "[*] Loading modules from BPB module table...", 0
 msg_launch        db "[+] All modules verified. Transferring control...", 0
 msg_disk_err      db "[!] FATAL: Disk read failure. Sector unreadable.", 0
 msg_checksum_err  db "[!] FATAL: Module checksum mismatch. Image corrupted.", 0
 msg_halt          db "    System halted. Press RESET to restart.", 0
-
-%include "build/checksums.inc"
 
 %include "lib/disk.asm"
