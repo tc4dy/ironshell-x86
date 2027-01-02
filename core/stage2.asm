@@ -35,10 +35,13 @@ stage2_main:
     mov     word [last_error], ERR_NONE
 
     call    serial_init
+    call    fat_init
+    jc      fat_boot_fail
     call    theme_init_defaults
     call    init_payloads
     call    log_init
     call    input_init
+    call    cockpit_init
 
     call    ui_full_redraw
     call    run_env_checks
