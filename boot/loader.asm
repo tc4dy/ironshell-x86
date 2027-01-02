@@ -392,8 +392,8 @@ fatal_disk:
 
 status_row      db 5
 
-str_banner      db "  SX-SANDBOX  |  SHELLCODE EXECUTION ENVIRONMENT  |  v2.1.9  |  x86 BARE-METAL", 0
-str_banner_sub  db "Loader v2.1.9  >>  Initializing subsystems...", 0
+str_banner      db "  SX-SANDBOX  |  SHELLCODE EXECUTION ENVIRONMENT  |  v2.2.0  |  x86 BARE-METAL", 0
+str_banner_sub  db "Loader v2.2.0  >>  Initializing subsystems...", 0
 str_progress    db "LOADING  [", 0
 
 msg_a20_state     db "[*] A20 address gate is enabled.", 0

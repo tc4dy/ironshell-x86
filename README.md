@@ -7,8 +7,8 @@
 [![Architecture](https://img.shields.io/badge/arch-x86%2016--bit-556B2F?style=flat-square)](#)
 [![Language](https://img.shields.io/badge/language-NASM%20Assembly-7CFC00?style=flat-square)](#)
 [![Mode](https://img.shields.io/badge/mode-Ring%200%20%2F%20Real%20Mode-2E8B57?style=flat-square)](#)
-[![Sandbox](https://img.shields.io/badge/sandbox-v2.1.9-ADFF2F?style=flat-square)](#)
-[![Payloads](https://img.shields.io/badge/payloads-15%20injectable%20modules-006400?style=flat-square)](#)
+[![Sandbox](https://img.shields.io/badge/sandbox-v2.2.0-ADFF2F?style=flat-square)](#)
+[![Payloads](https://img.shields.io/badge/payloads-21%20injectable%20modules-006400?style=flat-square)](#)
 [![Boot](https://img.shields.io/badge/boot-MBR%20%2B%202--Stage%20Loader-00FF7F?style=flat-square)](#)
 
 ---
@@ -18,13 +18,16 @@
 - [+] **2-Stage Bootloader** — Stage 1 MBR loads the loader via LBA Extended Read (`AH=42h`) with a 3-attempt retry mechanism. Stage 2 loads the core engine, sandbox, theme, filter and disassembler modules from disk and verifies their checksums before jumping.
 - [+] **Modular Directory Structure** — Code is strictly separated into `boot/`, `config/`, `core/`, `lib/`, and `ui/` for maintainability and isolated testing.
 - [+] **TUI Shell** — Full interactive terminal UI with a dual-panel VGA layout, command history (↑↓), page scroll (PgUp/PgDn), and a live execution log.
-- [+] **15 Injectable Payloads** — MSGBOX, MEMWALK, PORTPROBE, STACKSMASH, NXPROBE, CPUINFO, IVTDUMP, MEMMAP, CMOS, PCI, ATA, A20, SMBIOS, ACPI, PIC/PIT.
+- [+] **21 Injectable Payloads** — MSGBOX, MEMWALK, PORTPROBE, STACKSMASH, NXPROBE, CPUINFO, IVTDUMP, MEMMAP, CMOS, PCI, ATA, A20, SMBIOS, ACPI, PIC/PIT, KEYBOARD, SPEAKER, VGA, SERIAL, RANDOM, PAGING.
 - [+] **16-bit Disassembler** — Standalone module at `0x20000` with the `disasm <hex> [count]` shell command.
-- [+] **FAT12 Filesystem** — The disk image is a FAT12 volume with `ls`, `cat`, `load` and `save` shell commands.
-- [+] **Analysis Tools** — Memory write commands (`poke`, `fill`, `loadhex`), raw shellcode execution (`raw`) and a serial integration test suite (`make test`).
-- [+] **Sandbox v2.1.9** — 4 enforcement policies, instruction aware opcode scanning up to 512 bytes, CPU exception recovery, protected IVT snapshot and restore, and register integrity checks (SS, DS, ES, SP).
+- [+] **FAT12 Filesystem** — The disk image is a FAT12 volume with `ls`, `cat`, `load`, `save`, `rm`, `del`, `rename`, `cp`, `df`, `mkdir` and subdirectory path support.
+- [+] **Analysis Tools** — Memory write commands (`poke`, `fill`, `loadhex`), memory inspection (`hash`, `search`, `diff`), raw shellcode execution (`raw`) and a serial integration test suite (`make test`).
+- [+] **Script Runner** — `runscript <file>` executes FAT12 text scripts line by line; `echo` prints text for scripts and diagnostics.
+- [+] **Interactive Debugger** — `step`, `regs`, `break` and `trace` single-step shellcode at `0xA000` using the trap flag and disassembler.
+- [+] **Log Tools** — `grep` searches the execution log, `logsave` writes it to FAT12 and eight filter categories are available.
+- [+] **Sandbox v2.2.0** — 4 enforcement policies, instruction aware opcode scanning up to 512 bytes, CPU exception recovery, protected IVT snapshot and restore, and register integrity checks (SS, DS, ES, SP).
 - [+] **Theme Engine** — 5 color themes (COLOR, MONO, HACKER, RETRO, STEALTH) loaded as a standalone module at `0xB000`, accessed via a stable API jump table.
-- [+] **Log Filter System** — 6 filter modes (ALL, INFO, WARN, ERROR, SUCCESS, ACCENT) loaded as a standalone module at `0xC000`.
+- [+] **Log Filter System** — 8 filter modes (ALL, INFO, WARN, ERROR, SUCCESS, ACCENT, NORMAL, BRIGHT) loaded as a standalone module at `0xC000`.
 - [+] **Hardware Analysis** — CPUID vendor/brand/feature detection, A20 gate test, E820 memory map, conventional memory sizing.
 - [+] **Serial Debugging** — Integrated COM1 input and output for headless debugging via QEMU's `-serial stdio` flag. The shell accepts commands from COM1.
 - [+] **Error Tracking** — Typed error codes with descriptions, accessible via the `errors` command.
@@ -34,7 +37,7 @@
 
 ## Schematic of the Working and Execution Logic
 
-![Scheme](/assets/scheme2.1.9.svg)
+![Scheme](/assets/scheme2.2.0.svg)
 
 ---
 
@@ -98,15 +101,31 @@ Once booted in QEMU, the interactive shell accepts:
 | `loadhex <hex> <bytes>` | Write hex byte string to memory |
 | `disasm <hex> [count]` | Disassemble instructions at an address |
 | `raw` | Execute shellcode at `0xA000` through the sandbox (must end in `retf`) |
-| `ls` | List the FAT12 root directory |
-| `cat <name>` | Print a text file from the FAT12 root directory |
+| `hash <hex> <len>` | Compute CRC16-CCITT and 16-bit sum of memory |
+| `search <hex> [start] [len]` | Search memory for a byte pattern |
+| `diff <hex> <hex> <len>` | Compare two memory regions |
+| `ls [dir]` | List the FAT12 root or a subdirectory |
+| `cat <name>` | Print a text file from FAT12 (paths supported) |
 | `load <name>` | Load a FAT12 file into `0xA000` for `disasm` or `raw` |
-| `save <name> <addr> <len>` | Save up to 4096 bytes from memory into a FAT12 file |
+| `save <name> <addr> <len>` | Save up to 4096 bytes from memory into a FAT12 file (overwrites) |
+| `rm <name>` / `del <name>` | Delete a FAT12 file |
+| `rename <old> <new>` | Rename a FAT12 file or directory |
+| `cp <src> <dst>` | Copy a FAT12 file |
+| `df` | Show free clusters and free KB on disk |
+| `mkdir <dir>` | Create a FAT12 directory |
+| `echo <text>` | Print text to the log |
+| `runscript <file>` | Execute commands from a FAT12 file line by line |
+| `grep <text>` | Search the execution log |
+| `logsave [name]` | Save the execution log to a FAT12 file |
+| `step` | Step one shellcode instruction at `0xA000` |
+| `regs` | Show debugger registers and next instruction |
+| `break [hex]` | Set or clear a debugger breakpoint |
+| `trace [n]` | Step up to n instructions and record addresses |
 | `info` | Display system memory layout and load addresses |
 | `clear` | Clear the execution log panel |
 | `theme <1-5>` | Apply a color theme |
 | `themes` | List all available color themes |
-| `filter <0-5>` | Set log output filter by color category |
+| `filter <0-7>` | Set log output filter by color category |
 | `filters` | List all available filter modes |
 | `errors` | Display last error code and description |
 | `help` | Show full command reference |
@@ -134,6 +153,12 @@ Once booted in QEMU, the interactive shell accepts:
 | 12 | `SMBIOS` | Searches F0000-FFFFF for an SMBIOS entry point | [+] Safe |
 | 13 | `ACPI` | Searches EBDA and BIOS area for the ACPI RSDP | [+] Safe |
 | 14 | `PIC/PIT` | Reads 8259 PIC masks and 8254 PIT counters | [+] Safe |
+| 15 | `KEYBOARD` | Reads 8042 status, buffer and error flags | [+] Safe |
+| 16 | `SPEAKER` | Tests PIT channel 2 and port 0x61 beep gate | [+] Safe |
+| 17 | `VGA` | Probes VGA mode, cursor and VRAM read/write | [+] Safe |
+| 18 | `SERIAL` | Runs a COM1 loopback test | [+] Safe |
+| 19 | `RANDOM` | Samples CMOS, PIT and TSC entropy sources | [+] Safe |
+| 20 | `PAGING` | Reads CR0/CR4 and CPUID paging feature flags | [+] Safe |
 
 **Payload arguments** — use `sel <n> <arg>` before `run`:
 
@@ -168,7 +193,7 @@ The theme engine loads as a standalone module at **0xB000**. All 10 UI color slo
 
 ## [>_] Log Filter System
 
-6 filter modes to control what the log panel shows:
+8 filter modes to control what the log panel shows:
 
 | # | Name | Shows |
 |---|---|---|
@@ -178,6 +203,8 @@ The theme engine loads as a standalone module at **0xB000**. All 10 UI color slo
 | 3 | `ERROR` | Error entries only |
 | 4 | `SUCCESS` | Success entries only |
 | 5 | `ACCENT` | Accent-colored entries only |
+| 6 | `NORMAL` | Normal text entries only |
+| 7 | `BRIGHT` | Bright text entries only |
 
 ```text
 filter 3      # Show errors only
@@ -188,7 +215,7 @@ The filter engine loads as a standalone module at **0xC000**. Filtering is appli
 
 ---
 
-## [#] Sandbox v2.1.9
+## [#] Sandbox v2.2.0
 
 The sandbox module (`core/sandbox.asm`) loads at `0x9000` and enforces one of four active policies:
 
@@ -199,7 +226,7 @@ The sandbox module (`core/sandbox.asm`) loads at `0x9000` and enforces one of fo
 | `POLICY_AUDIT_ONLY` | `0x02` | All payloads execute; violations are logged only |
 | `POLICY_LOCKDOWN` | `0x03` | No execution permitted under any condition |
 
-Pre-execution analysis (v2.1.9) includes:
+Pre-execution analysis (v2.2.0) includes:
 
 - **CPUID detection** — verifies CPU supports CPUID before any feature query.
 - **Opcode scanning** — decodes instructions with the 16-bit disassembler module and detects `IN`/`OUT`, `CLI`, `STI`, `HLT`, `WBINVD`, `RDMSR`/`WRMSR` across up to 512 bytes of payload. I/O access is recorded as a sandbox violation; privileged opcodes are hard blocked.
@@ -255,7 +282,7 @@ The `errors` command shows the last typed error code and a plain-text descriptio
 | `0x06` | `ERR_NO_PAYLOAD` | No payload selected |
 | `0x07` | `ERR_BAD_ADDR` | Invalid hex address for dump |
 | `0x08` | `ERR_THEME_INVALID` | Theme index out of range (1–5) |
-| `0x09` | `ERR_FILTER_INVALID` | Filter index out of range (0–5) |
+| `0x09` | `ERR_FILTER_INVALID` | Filter index out of range (0–7) |
 | `0x0A` | `ERR_E820_FAIL` | E820 INT 15h memory query failed |
 
 ---
@@ -327,7 +354,7 @@ ironshell-x86/
 │   └── policies.asm        # Sandbox policy constants
 ├── core/
 │   ├── ivt.asm             # IVT snapshot/diff routines
-│   ├── payloads.asm        # 15 payload implementations
+│   ├── payloads.asm        # 21 payload implementations
 │   ├── sandbox.asm         # Protection layer
 │   ├── stage2.asm          # Main execution engine
 │   └── sysinfo.asm         # CPUID, A20, E820 checks
@@ -348,7 +375,7 @@ ironshell-x86/
 ├── assets/
 │   ├── ironshell_x86_banner.svg
 │   ├── scheme.png
-│   ├── scheme2.1.9.svg
+│   ├── scheme2.2.0.svg
 │   ├── update_scheme.png
 │   └── readme.txt
 ├── .gitignore
@@ -363,10 +390,16 @@ ironshell-x86/
 
 ## Version History
 
-**v2.1.9** — current
+**v2.2.0** — current
 
 ### added
 
+- added FAT12 delete, rename, copy, df, mkdir and subdirectory path support with overwrite stream writer.
+- added `runscript` and `echo` commands for scripted execution.
+- added `step`, `regs`, `break` and `trace` commands with a single-step debugger and disassembly view.
+- added KEYBOARD, SPEAKER, VGA, SERIAL, RANDOM and PAGING payloads bringing the total to 21.
+- added `hash`, `search` and `diff` memory analysis commands.
+- added `grep` and `logsave` log tools plus NORMAL and BRIGHT filter modes.
 - added sandbox policy, score, stats, log and reset subcommands plus a live status bar.
 - added serial command input, prompt mirroring, bounded transmit waits and a QEMU integration test suite.
 - added `poke`, `fill`, `loadhex`, `disasm` and `raw` shell commands with a standalone 16-bit disassembler module.

@@ -4,10 +4,18 @@ all notable changes to ironshell-x86 are documented in this file.
 
 ---
 
-## [2.1.9] - current
+## [2.2.0] - current
 
 ### added
 
+- added fat12 delete rename copy df and mkdir commands plus subdirectory path resolution
+- added a fat stream writer with overwrite support for save logsave and cp
+- added runscript and echo shell commands
+- added step regs break and trace shellcode debugger commands
+- added keyboard speaker vga serial random and paging payloads
+- added hash search and diff memory analysis commands
+- added grep and logsave log commands and normal and bright filter modes
+- bumped version strings and readme references to 2.2.0
 - sandbox command now accepts policy score and reset subcommands
 - policy changes and score resets are reported in the execution log
 - execution log lines are mirrored to com1 for headless debugging
