@@ -350,6 +350,19 @@ def run_tests():
         out = machine.send("rename missing.bin x.bin")
         check("File not found" in out, out)
 
+        out = machine.send("cp hello.txt copy.txt")
+        check("copied 27 bytes to COPY.TXT" in out, out)
+        out = machine.send("cat copy.txt")
+        check("hello from ironshell fat12" in out, out)
+        out = machine.send("cp copy.txt copy.txt")
+        check("Source and destination are the same" in out, out)
+        out = machine.send("cp ret.bin copy.txt")
+        check("copied 4 bytes to COPY.TXT" in out, out)
+        out = machine.send("load copy.txt")
+        check("loaded 4 bytes from COPY.TXT" in out, out)
+        out = machine.send("dump a000")
+        check("A000: B8 34 12 CB" in out, out)
+
         results.append("all serial test cases passed")
     finally:
         machine.close()

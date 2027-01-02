@@ -88,6 +88,149 @@ fat_format_name:
     popa
     ret
 
+fat_cmd_cp:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    fat_parse_input_name
+    call    fat_find_entry
+    jc      .notfound
+    test    byte [fat_found_attr], 0x10
+    jnz     .isdir
+    cmp     word [fat_found_size + 2], 0
+    jne     .toolarge
+    mov     ax, [fat_found_cluster]
+    mov     [fat_cp_cluster], ax
+    mov     ax, [fat_found_size]
+    mov     [fat_cp_size], ax
+    mov     si, fat_namebuf
+    mov     di, fat_cp_srcname
+    mov     cx, 11
+.copy_src_name:
+    mov     al, [si]
+    mov     [di], al
+    inc     si
+    inc     di
+    dec     cx
+    jnz     .copy_src_name
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+.skip_src:
+    cmp     byte [si], 0
+    je      .usage
+    cmp     byte [si], ' '
+    je      .src_done
+    inc     si
+    jmp     .skip_src
+.src_done:
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    fat_parse_input_name
+    mov     si, fat_namebuf
+    mov     di, fat_cp_srcname
+    mov     cx, 11
+.same_check:
+    mov     al, [si]
+    cmp     al, [di]
+    jne     .names_differ
+    inc     si
+    inc     di
+    dec     cx
+    jnz     .same_check
+    jmp     .same_file
+.names_differ:
+    call    fat_stream_begin
+    jc      .readerr
+    mov     ax, [fat_cp_size]
+    mov     [fat_cp_rem], ax
+    test    ax, ax
+    jz      .copy_done
+    mov     word [fat_cp_guard], 0
+.cluster_loop:
+    cmp     word [fat_cp_rem], 0
+    je      .copy_done
+    cmp     word [fat_cp_guard], 256
+    jae     .copy_done
+    inc     word [fat_cp_guard]
+    mov     ax, [fat_cp_cluster]
+    cmp     ax, 2
+    jb      .copy_done
+    cmp     ax, 0xFF8
+    jae     .copy_done
+    call    fat_cluster_lba
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .copy_abort
+    mov     cx, [fat_cp_rem]
+    cmp     cx, 512
+    jbe     .chunk_ok
+    mov     cx, 512
+.chunk_ok:
+    mov     [fat_chunk], cx
+    mov     si, fat_buf
+    call    fat_stream_write_block
+    jc      .copy_abort
+    mov     ax, [fat_cp_rem]
+    sub     ax, [fat_chunk]
+    mov     [fat_cp_rem], ax
+    cmp     ax, 0
+    je      .copy_done
+    mov     ax, [fat_cp_cluster]
+    call    fat_next_cluster
+    jc      .copy_done
+    mov     [fat_cp_cluster], ax
+    jmp     .cluster_loop
+.copy_done:
+    call    fat_stream_close
+    jc      .done
+    mov     si, str_fat_cp_ok
+    call    log_partial
+    mov     ax, [fat_cp_size]
+    call    log_decimal
+    mov     si, str_fat_cp_to
+    call    log_partial
+    mov     si, fat_namebuf
+    call    fat_format_short
+    mov     si, fat_dispbuf
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    jmp     .done
+.copy_abort:
+    mov     si, str_fat_read_err
+    call    log_error_msg
+    jmp     .done
+.usage:
+    mov     si, str_fat_cp_usage
+    call    log_error_msg
+    jmp     .done
+.notfound:
+    mov     si, str_fat_not_found
+    call    log_error_msg
+    jmp     .done
+.isdir:
+    mov     si, str_fat_is_dir
+    call    log_error_msg
+    jmp     .done
+.same_file:
+    mov     si, str_fat_same_file
+    call    log_error_msg
+    jmp     .done
+.toolarge:
+    mov     si, str_fat_cp_large
+    call    log_error_msg
+    jmp     .done
+.readerr:
+    mov     si, str_fat_read_err
+    call    log_error_msg
+.done:
+    popa
+    ret
+
 fat_cmd_rename:
     pusha
     mov     si, input_buf
@@ -1473,6 +1616,11 @@ fat_df_free      dw 0
 fat_df_scan      dw 0
 fat_ren_lba      dw 0
 fat_ren_off      dw 0
+fat_cp_cluster   dw 0
+fat_cp_size      dw 0
+fat_cp_rem       dw 0
+fat_cp_guard     dw 0
+fat_cp_srcname   times 11 db 0
 fat_st_buf       times 512 db 0
 fat_remain       dw 0
 fat_cluster      dw 0
@@ -1525,5 +1673,10 @@ str_fat_rm_usage db "[ERR] Use: rm <filename>", 0
 str_fat_rm_ok    db "[FAT] deleted ", 0
 str_fat_rename_usage db "[ERR] Use: rename <old> <new>", 0
 str_fat_rename_ok db "[FAT] renamed to ", 0
+str_fat_cp_usage db "[ERR] Use: cp <src> <dst>", 0
+str_fat_cp_ok    db "[FAT] copied ", 0
+str_fat_cp_to    db " bytes to ", 0
+str_fat_same_file db "[ERR] Source and destination are the same.", 0
+str_fat_cp_large db "[ERR] Source file is too large to copy.", 0
 
 %endif
