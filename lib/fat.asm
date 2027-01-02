@@ -1141,7 +1141,7 @@ fat_next_cluster:
     add     dx, si
     mov     ax, dx
     shr     ax, 9
-    add     ax, FAT_RESERVED_SECTORS
+    add     ax, [fat_rsvd]
     mov     bx, fat_buf
     call    fat_read_sector
     jc      .fail
