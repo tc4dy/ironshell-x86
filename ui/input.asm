@@ -282,7 +282,7 @@ input_readline:
     cmp     al, 0x08
     je      .backspace
     cmp     al, 0x09
-    je      .complete
+    je      .tab_key
     cmp     al, 0x00
     je      .special
 
