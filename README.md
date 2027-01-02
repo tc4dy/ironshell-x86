@@ -141,6 +141,38 @@ Once booted in QEMU, the interactive shell accepts:
 
 ---
 
+## [pm32] Hybrid 16/32-bit Execution Engine
+
+`mode pm32` switches `raw`, `step`, `trace`, `regs`, `disasm`, `asm` and `poke` into a 32-bit Protected Mode context. All 21 payloads remain 16-bit real mode and continue to run through `run` exactly as before.
+
+The `core/pm32.asm` module loads at `0x24000` and builds a fresh GDT, IDT, TSS, page directory and page table for every execution. User shellcode runs at ring 3 with user pages for `0xA000` (code) and `0x6000` (stack); the kernel shell, IDT, GDT, TSS and page tables remain supervisor-only. Execution returns to the shell either through `int 0x80` / the exit trampoline at `0x4000` or through the fault path for `#PF`, `#GP`, `#UD`, `#DE` and related exceptions.
+
+On CPUs with CPUID `0x80000001` PAE and NX support, the engine enables CR4.PAE and EFER.NXE and uses 64-bit PAE page-table entries with the NX bit set on data pages. On the default QEMU `-cpu pentium` target, the engine uses legacy 32-bit paging and reports:
+
+```text
+[NX] NX: unavailable (P5, legacy paging)
+[W^X] W^X: partial (page RW/US only)
+```
+
+Ring 0 fault handling disables paging, switches to a 16-bit protected-mode descriptor and returns to real mode without relying on BIOS calls. The shell receives the fault vector, error code, EIP and CR2 for analysis.
+
+---
+
+## [cockpit] Live Cockpit, Mini Assembler and Time-Travel Undo
+
+The 80×25 VGA cockpit uses a hybrid focused layout:
+
+- Left pane (45 columns): live disassembly and code editor. `Tab` with an empty prompt toggles the classic payload list.
+- Upper right pane (35 columns): live registers and EFLAGS/FLAGS; values that changed after a step are highlighted.
+- Lower right pane (35 columns): focused view toggled with `F2` between live stack, hex dump at `0xA000` and the execution log. `F3` zooms the log over the content area.
+- `F7` and `F8` submit a `step` command from the empty prompt. `PgUp`/`PgDn`, `list`/`sel`, command history and serial commands continue to work.
+
+The mini assembler at `0x28000` is table-driven and single-pass. It accepts numeric hex/immediate targets (no symbolic labels) and supports core integer, move, stack, ALU, branch and interrupt instructions. Encoding happens in a module buffer first; a syntax error leaves target memory untouched.
+
+`core/snap.asm` at `0x2C000` implements time-travel undo. Each snapshot stores 96 bytes of register/context state followed by the 4 KiB page at `0xA000` and the 4 KiB page at `0x6000`. The 32-entry ring buffer (256 KiB) is placed at an E820-verified address above 1 MiB. Access uses unreal-mode flat copies; A20 is verified and re-enabled if needed before every snapshot or restore, and conventional memory is never used for the ring.
+
+---
+
 ## [-/] Payload Reference
 
 | # | Name | Description | Risk |
