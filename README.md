@@ -265,7 +265,7 @@ The sandbox module (`core/sandbox.asm`) loads at `0x9000` and enforces one of fo
 | `POLICY_AUDIT_ONLY` | `0x02` | All payloads execute; violations are logged only |
 | `POLICY_LOCKDOWN` | `0x03` | No execution permitted under any condition |
 
-Pre-execution analysis (v2.2.0) includes:
+Pre-execution analysis (v2.2.1) includes:
 
 - **CPUID detection** — verifies CPU supports CPUID before any feature query.
 - **Opcode scanning** — decodes instructions with the 16-bit disassembler module and detects `IN`/`OUT`, `CLI`, `STI`, `HLT`, `WBINVD`, `RDMSR`/`WRMSR` across up to 512 bytes of payload. I/O access is recorded as a sandbox violation; privileged opcodes are hard blocked.
