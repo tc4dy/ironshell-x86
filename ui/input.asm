@@ -325,6 +325,25 @@ input_readline:
     je      .pgdn
     jmp     .key
 
+.toggle_view:
+    call    cockpit_cycle_view
+    jmp     .key
+.toggle_zoom:
+    call    cockpit_toggle_zoom
+    jmp     .key
+.quick_step:
+    test    cx, cx
+    jnz     .key
+    mov     byte [input_buf], 's'
+    mov     byte [input_buf + 1], 't'
+    mov     byte [input_buf + 2], 'e'
+    mov     byte [input_buf + 3], 'p'
+    mov     byte [input_buf + 4], 0
+    mov     word [input_len], 4
+    call    input_show_buffer
+    call    input_echo_newline
+    jmp     .done
+
 .hist_up:
     call    hist_prev
     jmp     .recall
