@@ -990,3 +990,251 @@ encode_insn:
     clc
     ret
 .do_xchg:
+    cmp     byte [op_a + o_type], 1
+    jne     .err
+    cmp     byte [op_b + o_type], 1
+    jne     .err
+    mov     al, [op_a + o_size]
+    cmp     al, [op_b + o_size]
+    jne     .err
+    call    emit_prefix
+    mov     al, 0x87
+    cmp     byte [op_a + o_size], 8
+    jne     .xchg_go
+    mov     al, 0x86
+.xchg_go:
+    call    emit_byte
+    mov     al, 0xC0
+    mov     bl, [op_b + o_reg]
+    shl     bl, 3
+    or      al, bl
+    or      al, [op_a + o_reg]
+    call    emit_byte
+    clc
+    ret
+.do_lea:
+    cmp     byte [op_a + o_type], 1
+    jne     .err
+    cmp     byte [op_b + o_type], 3
+    jne     .err
+    mov     al, [op_a + o_size]
+    cmp     al, 8
+    je      .err
+    push    ax
+    call    emit_prefix
+    pop     ax
+    mov     al, [op_b + o_size]
+    call    emit_addr_prefix
+    mov     al, 0x8D
+    call    emit_byte
+    mov     al, [op_a + o_reg]
+    mov     bx, op_b
+    call    encode_modrm
+    clc
+    ret
+.do_mov:
+    cmp     byte [op_a + o_type], 1
+    je      .mov_a_reg
+    cmp     byte [op_a + o_type], 3
+    je      .mov_a_mem
+    jmp     .err
+.mov_a_reg:
+    cmp     byte [op_b + o_type], 2
+    je      .mov_reg_imm
+    cmp     byte [op_b + o_type], 1
+    je      .mov_reg_reg
+    cmp     byte [op_b + o_type], 3
+    je      .mov_reg_mem
+    jmp     .err
+.mov_a_mem:
+    cmp     byte [op_b + o_type], 1
+    jne     .err
+    mov     al, [op_b + o_size]
+    push    ax
+    call    emit_prefix
+    pop     ax
+    mov     al, [op_a + o_size]
+    call    emit_addr_prefix
+    mov     al, 0x88
+    cmp     byte [op_b + o_size], 8
+    je      .mov_mem_r_op
+    mov     al, 0x89
+.mov_mem_r_op:
+    call    emit_byte
+    mov     al, [op_b + o_reg]
+    mov     bx, op_a
+    call    encode_modrm
+    clc
+    ret
+.mov_reg_imm:
+    mov     al, [op_a + o_size]
+    mov     edx, [op_b + o_disp]
+    mov     [tmp_dd], edx
+    call    emit_prefix
+    cmp     byte [op_a + o_size], 8
+    jne     .mov_ri_big
+    mov     al, 0xB0
+    add     al, [op_a + o_reg]
+    call    emit_byte
+    mov     al, [tmp_dd]
+    call    emit_byte
+    clc
+    ret
+.mov_ri_big:
+    mov     al, 0xB8
+    add     al, [op_a + o_reg]
+    call    emit_byte
+    mov     al, [op_a + o_size]
+    call    emit_imm_sized
+    clc
+    ret
+.mov_reg_reg:
+    mov     al, [op_a + o_size]
+    cmp     al, [op_b + o_size]
+    jne     .err
+    call    emit_prefix
+    mov     al, 0x89
+    cmp     byte [op_a + o_size], 8
+    jne     .mov_rr_op
+    mov     al, 0x88
+.mov_rr_op:
+    call    emit_byte
+    mov     al, 0xC0
+    mov     bl, [op_b + o_reg]
+    shl     bl, 3
+    or      al, bl
+    or      al, [op_a + o_reg]
+    call    emit_byte
+    clc
+    ret
+.mov_reg_mem:
+    mov     al, [op_a + o_size]
+    push    ax
+    call    emit_prefix
+    pop     ax
+    mov     al, [op_b + o_size]
+    call    emit_addr_prefix
+    mov     al, 0x8A
+    cmp     byte [op_a + o_size], 8
+    je      .mov_rm_op
+    mov     al, 0x8B
+.mov_rm_op:
+    call    emit_byte
+    mov     al, [op_a + o_reg]
+    mov     bx, op_b
+    call    encode_modrm
+    clc
+    ret
+.do_inc:
+    mov     al, 1
+    jmp     .incdec
+.do_dec:
+    xor     al, al
+.incdec:
+    cmp     byte [op_b + o_type], 0
+    jne     .err
+    cmp     byte [op_a + o_type], 1
+    jne     .err
+    mov     bl, al
+    cmp     byte [op_a + o_size], 8
+    je      .inc8
+    mov     al, [op_a + o_size]
+    call    emit_prefix
+    mov     al, 0x40
+    test    bl, bl
+    jz      .inc32
+    mov     al, 0x48
+.inc32:
+    add     al, [op_a + o_reg]
+    call    emit_byte
+    clc
+    ret
+.inc8:
+    mov     al, 0xFE
+    call    emit_byte
+    mov     al, 0xC0
+    test    bl, bl
+    jz      .inc8m
+    or      al, 0x08
+.inc8m:
+    or      al, [op_a + o_reg]
+    call    emit_byte
+    clc
+    ret
+.do_jmp:
+    call    rel_target
+    jc      .err
+    mov     al, 0xE9
+    call    emit_byte
+    call    addr_default
+    cmp     al, 16
+    je      .jmp16
+    mov     eax, [tmp_dd]
+    call    emit_dword
+    clc
+    ret
+.jmp16:
+    mov     ax, [tmp_dd]
+    call    emit_word
+    clc
+    ret
+.do_call:
+    call    rel_target
+    jc      .err
+    mov     al, 0xE8
+    call    emit_byte
+    call    addr_default
+    cmp     al, 16
+    je      .call16
+    mov     eax, [tmp_dd]
+    call    emit_dword
+    clc
+    ret
+.call16:
+    mov     ax, [tmp_dd]
+    call    emit_word
+    clc
+    ret
+.do_je:
+    mov     byte [jcc_op], 0x74
+    jmp     .jcc
+.do_jne:
+    mov     byte [jcc_op], 0x75
+.jcc:
+    call    rel_target_short
+    jc      .jcc_near
+    mov     al, [jcc_op]
+    call    emit_byte
+    mov     al, [tmp_dd]
+    call    emit_byte
+    clc
+    ret
+.jcc_near:
+    call    rel_target_near
+    jc      .err
+    mov     al, 0x0F
+    call    emit_byte
+    mov     al, 0x84
+    cmp     byte [jcc_op], 0x74
+    je      .jccn_go
+    mov     al, 0x85
+.jccn_go:
+    call    emit_byte
+    call    addr_default
+    cmp     al, 16
+    je      .jccn16
+    mov     eax, [tmp_dd]
+    call    emit_dword
+    clc
+    ret
+.jccn16:
+    mov     ax, [tmp_dd]
+    call    emit_word
+    clc
+    ret
+
+rel_target:
+    cmp     byte [op_b + o_type], 0
+    jne     .bad
+    cmp     byte [op_a + o_type], 2
+    jne     .bad
