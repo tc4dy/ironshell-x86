@@ -17,6 +17,7 @@ command_count       equ 41
 %include "ui/log.asm"
 %include "ui/input.asm"
 %include "ui/menu.asm"
+%include "ui/cockpit.asm"
 %include "core/sysinfo.asm"
 %include "core/payloads.asm"
 
