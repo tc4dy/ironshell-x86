@@ -256,7 +256,7 @@ decode_insn:
     jmp     .finish
 .imm_addr:
     mov     al, 2
-    cmp     byte [op67], 0
+    cmp     byte [ad32], 0
     je      .do_imm
     mov     al, 4
     jmp     .do_imm
@@ -265,13 +265,13 @@ decode_insn:
     jmp     .do_imm
 .immz:
     mov     al, 2
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     je      .do_imm
     mov     al, 4
     jmp     .do_imm
 .imm_ptr:
     mov     al, 4
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     je      .do_imm
     mov     al, 6
     jmp     .do_imm
