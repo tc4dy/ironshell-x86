@@ -173,6 +173,12 @@ def run_tests():
         out = machine.send("hash a030 0")
         check("Use: hash" in out, out)
 
+        machine.send("loadhex a040 deadbeef")
+        out = machine.send("search deadbeef a040 4")
+        check("hit at 0xA040" in out and "total matches: 1" in out, out)
+        out = machine.send("search 00ff a040 4")
+        check("no matches found" in out, out)
+
         machine.send("loadhex a000 b83412cb")
         out = machine.send("raw")
         check("shellcode returned with retf" in out, out)
