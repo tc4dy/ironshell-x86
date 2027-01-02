@@ -395,6 +395,16 @@ def run_tests():
         check("Cross-directory rename is not supported" in out, out)
         out = machine.send("echo merhaba dunya")
         check("merhaba dunya" in out, out)
+
+        script = b"; comment line\n\necho script_ok\nsandbox score\n"
+        machine.send("loadhex a100 " + script.hex())
+        out = machine.send("save test.scr a100 %d" % len(script))
+        check("saved %d bytes as TEST.SCR" % len(script) in out, out)
+        out = machine.send("runscript test.scr")
+        check("script_ok" in out and "Sandbox integrity score" in out, out)
+        check("lines executed: 2" in out, out)
+        out = machine.send("runscript missing.scr")
+        check("File not found" in out, out)
         out = machine.send("rm docs/h.txt")
         check("deleted H.TXT" in out, out)
         out = machine.send("ls docs")

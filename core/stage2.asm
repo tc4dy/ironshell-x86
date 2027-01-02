@@ -5,7 +5,7 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
-command_count       equ 34
+command_count       equ 35
 
 %include "config/errors.asm"
 %include "config/policies.asm"
@@ -305,6 +305,10 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .echo
 
+    mov     di, cmd_runscript
+    call    strcmp_pfx
+    jz      .runscript
+
     mov     di, cmd_disasm
     call    strcmp_pfx
     jz      .disasm
@@ -394,6 +398,8 @@ dispatch_cmd:
 .mkdir:     call fat_cmd_mkdir
             jmp .done
 .echo:      call command_echo
+            jmp .done
+.runscript: call command_runscript
             jmp .done
 .disasm:    call command_disasm
             jmp .done
@@ -1263,6 +1269,8 @@ cmd_show_help:
     mov     si, str_help_mkdir
     call    log_colored
     mov     si, str_help_echo
+    call    log_colored
+    mov     si, str_help_runscript
     call    log_colored
     mov     si, str_help_disasm
     call    log_colored
@@ -2258,6 +2266,189 @@ command_echo:
     popa
     ret
 
+script_fill:
+    inc     word [script_guard]
+    cmp     word [script_guard], 256
+    ja      .fail
+    mov     ax, [script_cluster]
+    cmp     ax, 2
+    jb      .fail
+    cmp     ax, 0xFF8
+    jae     .fail
+    call    fat_cluster_lba
+    mov     bx, script_buf
+    call    fat_read_sector
+    jc      .fail
+    mov     word [script_pos], 0
+    clc
+    ret
+.fail:
+    stc
+    ret
+
+script_next_byte:
+    cmp     word [script_pos], 512
+    jb      .in_buf
+    cmp     word [script_remain], 0
+    je      .eof
+    mov     ax, [script_cluster]
+    call    fat_next_cluster
+    jc      .eof
+    mov     [script_cluster], ax
+    call    script_fill
+    jc      .eof
+.in_buf:
+    cmp     word [script_remain], 0
+    je      .eof
+    mov     bx, [script_pos]
+    mov     al, [script_buf + bx]
+    inc     word [script_pos]
+    dec     word [script_remain]
+    clc
+    ret
+.eof:
+    stc
+    ret
+
+script_run_lines:
+    mov     word [script_line_len], 0
+.read_char:
+    call    script_next_byte
+    jc      .at_end
+    cmp     al, 13
+    je      .read_char
+    cmp     al, 10
+    je      .line_ready
+    cmp     al, 9
+    jne     .store_char
+    mov     al, ' '
+.store_char:
+    mov     bx, [script_line_len]
+    cmp     bx, INPUT_BUF_SIZE - 1
+    jae     .too_long
+    mov     [input_buf + bx], al
+    inc     word [script_line_len]
+    jmp     .read_char
+.at_end:
+    cmp     word [script_line_len], 0
+    jne     .line_ready
+    ret
+.line_ready:
+    mov     bx, [script_line_len]
+    test    bx, bx
+    jz      .next_line
+.trim_tail:
+    mov     bx, [script_line_len]
+    test    bx, bx
+    jz      .next_line
+    cmp     byte [input_buf + bx - 1], ' '
+    jne     .trim_head
+    dec     word [script_line_len]
+    jmp     .trim_tail
+.trim_head:
+    xor     bx, bx
+.find_head:
+    cmp     bx, [script_line_len]
+    jae     .next_line
+    cmp     byte [input_buf + bx], ' '
+    jne     .have_head
+    inc     bx
+    jmp     .find_head
+.have_head:
+    mov     al, [input_buf + bx]
+    cmp     al, ';'
+    je      .next_line
+    cmp     al, '#'
+    je      .next_line
+    mov     ax, [script_line_len]
+    sub     ax, bx
+    mov     dx, ax
+    mov     cx, ax
+    mov     si, input_buf
+    add     si, bx
+    mov     di, input_buf
+    cld
+    rep     movsb
+    mov     byte [di], 0
+    mov     [input_len], dx
+    call    dispatch_cmd
+    inc     word [script_lines]
+.next_line:
+    mov     word [script_line_len], 0
+    jmp     .read_char
+.too_long:
+    mov     si, str_script_long
+    call    log_error_msg
+    ret
+
+command_runscript:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    cmp     word [script_active], 0
+    jne     .busy
+    call    fat_resolve_parent
+    jc      .notfound
+    call    fat_find_entry
+    jc      .notfound
+    test    byte [fat_found_attr], 0x10
+    jnz     .isdir
+    cmp     word [fat_found_size + 2], 0
+    jne     .toolarge
+    mov     ax, [fat_found_size]
+    mov     [script_remain], ax
+    mov     word [script_pos], 0
+    mov     word [script_guard], 0
+    mov     word [script_lines], 0
+    test    ax, ax
+    jz      .empty_script
+    mov     ax, [fat_found_cluster]
+    mov     [script_cluster], ax
+    call    script_fill
+    jc      .readerr
+.empty_script:
+    mov     word [script_active], 1
+    call    script_run_lines
+    mov     word [script_active], 0
+    call    input_clear
+    mov     si, str_script_done
+    call    log_partial
+    mov     ax, [script_lines]
+    call    log_decimal
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    jmp     .done
+.usage:
+    mov     si, str_script_usage
+    call    log_error_msg
+    jmp     .done
+.busy:
+    mov     si, str_script_busy
+    call    log_error_msg
+    jmp     .done
+.notfound:
+    mov     si, str_fat_not_found
+    call    log_error_msg
+    jmp     .done
+.isdir:
+    mov     si, str_fat_is_dir
+    call    log_error_msg
+    jmp     .done
+.toolarge:
+    mov     si, str_script_large
+    call    log_error_msg
+    jmp     .done
+.readerr:
+    mov     si, str_fat_read_err
+    call    log_error_msg
+.done:
+    popa
+    ret
+
 emit_hex_word:
     pusha
     push    ax
@@ -2703,6 +2894,14 @@ grep_matches        dw 0
 grep_scrolled       dw 0
 logsave_idx         dw 0
 logsave_total       dw 0
+script_active       dw 0
+script_cluster      dw 0
+script_pos          dw 0
+script_remain       dw 0
+script_guard        dw 0
+script_line_len     dw 0
+script_lines        dw 0
+script_buf          times 512 db 0
 active_theme_num    db 1
 active_filter_num   db 0
 status_buf          times 80 db 0
@@ -2852,6 +3051,7 @@ str_help_rename     db "  rename <old> <new> Rename a FAT12 file", 0
 str_help_cp         db "  cp <src> <dst>     Copy a FAT12 file", 0
 str_help_mkdir      db "  mkdir <dir>        Create a FAT12 directory", 0
 str_help_echo       db "  echo <text>        Print text to the log", 0
+str_help_runscript  db "  runscript <file>   Execute commands from a FAT12 file", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_help_raw        db "  raw               Run shellcode at 0xA000", 0
 str_help_ls         db "  ls                 List FAT12 root directory", 0
@@ -3050,6 +3250,11 @@ str_log_default     db "LOG.TXT", 0
 str_log_crlf        db 13, 10
 str_logsave_ok      db "[LOG] saved ", 0
 str_logsave_as      db " bytes as ", 0
+str_script_usage    db "[ERR] Use: runscript <file>", 0
+str_script_busy     db "[ERR] Nested runscript is not allowed.", 0
+str_script_large    db "[ERR] Script file is too large.", 0
+str_script_long     db "[ERR] Script line exceeds 127 bytes.", 0
+str_script_done     db "[SCR] lines executed: ", 0
 str_err_disasm      db "[ERR] Use: disasm <hexaddr> [count]", 0
 str_disasm_pfx      db "  0x", 0
 str_raw_dispatch    db "[RAW] Executing shellcode at 0xA000 via sandbox:", 0
@@ -3101,6 +3306,7 @@ cmd_rename          db "RENAME", 0
 cmd_cp              db "CP", 0
 cmd_mkdir           db "MKDIR", 0
 cmd_echo            db "ECHO", 0
+cmd_runscript       db "RUNSCRIPT", 0
 cmd_disasm          db "DISASM", 0
 cmd_raw             db "RAW", 0
 cmd_ls              db "LS", 0
@@ -3110,7 +3316,7 @@ cmd_save            db "SAVE", 0
 command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
                     dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
                     dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
-                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_logsave, cmd_df, cmd_rm, cmd_del, cmd_rename, cmd_cp, cmd_mkdir, cmd_echo, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
+                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_logsave, cmd_df, cmd_rm, cmd_del, cmd_rename, cmd_cp, cmd_mkdir, cmd_echo, cmd_runscript, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
                     dw cmd_load, cmd_save
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0
