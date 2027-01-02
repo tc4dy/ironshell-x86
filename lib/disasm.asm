@@ -14,6 +14,7 @@ a_addr    equ 64
 disasm_api:
 disasm_line_entry: jmp strict near disasm_line
 disasm_scan_entry: jmp strict near disasm_scan
+disasm_mode_entry: jmp strict near disasm_set_mode
 
 cur_addr   dw 0
 srcbuf     times 24 db 0
@@ -37,6 +38,9 @@ pref_rep   db 0
 pref_lock  db 0
 op66       db 0
 op67       db 0
+op32       db 0
+ad32       db 0
+dis_mode   db 0
 bad_insn   db 0
 scan_addr  dw 0
 scan_rem   dw 0
