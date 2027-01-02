@@ -341,6 +341,7 @@ The `errors` command shows the last typed error code and a plain-text descriptio
 | `0x08` | `ERR_THEME_INVALID` | Theme index out of range (1–5) |
 | `0x09` | `ERR_FILTER_INVALID` | Filter index out of range (0–7) |
 | `0x0A` | `ERR_E820_FAIL` | E820 INT 15h memory query failed |
+| `0x10` | `ERR_FAULT` | CPU exception during payload or pm32 step |
 
 ---
 
