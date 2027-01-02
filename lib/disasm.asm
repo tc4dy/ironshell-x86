@@ -993,7 +993,7 @@ out_space:
 
 out_reg_opsize_name:
     pusha
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .r32
     mov     si, str_ax
     jmp     .go
@@ -1246,7 +1246,7 @@ format_one_byte:
     je      .outsw
     jmp     .unknown
 .pusha:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .pushad
     mov     si, str_pusha
     jmp     .pusha_go
@@ -1256,7 +1256,7 @@ format_one_byte:
     call    out_str
     ret
 .popa:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .popad
     mov     si, str_popa
     jmp     .popa_go
