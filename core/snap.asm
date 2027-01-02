@@ -126,3 +126,131 @@ snap_take:
 .copy_meta:
     mov     al, [es:si]
     mov     [di], al
+    inc     si
+    inc     di
+    loop    .copy_meta
+    cmp     byte [snap_ready], 1
+    je      .ready
+    call    snap_init_core
+    jc      .fail
+.ready:
+    call    snap_ensure_a20
+    jc      .fail
+    mov     ax, [snap_head]
+    movzx   eax, ax
+    imul    eax, eax, SNAP_STRIDE
+    mov     ebx, [snap_base]
+    add     ebx, eax
+    mov     [ring_ptr], ebx
+    mov     esi, SNAP_ORG + meta_tmp
+    mov     edi, ebx
+    mov     ecx, 96
+    call    copy_to_high
+    mov     edi, [ring_ptr]
+    add     edi, 128
+    mov     esi, SHELLCODE_BASE
+    mov     ecx, 4096
+    call    copy_to_high
+    mov     edi, [ring_ptr]
+    add     edi, 4224
+    mov     esi, 0x6000
+    mov     ecx, 4096
+    call    copy_to_high
+    inc     word [snap_head]
+    and     word [snap_head], 31
+    cmp     word [snap_count], 32
+    jae     .count_done
+    inc     word [snap_count]
+.count_done:
+    popa
+    pop     es
+    pop     ds
+    clc
+    retf
+.fail:
+    popa
+    pop     es
+    pop     ds
+    stc
+    retf
+
+snap_undo:
+    push    ds
+    push    es
+    pusha
+    mov     ax, SNAP_SEG
+    mov     ds, ax
+    cmp     word [snap_count], 0
+    je      .fail
+    cmp     byte [snap_ready], 1
+    jne     .fail
+    mov     ax, [snap_head]
+    dec     ax
+    and     ax, 31
+    mov     [snap_head], ax
+    movzx   eax, ax
+    imul    eax, eax, SNAP_STRIDE
+    mov     ebx, [snap_base]
+    add     ebx, eax
+    mov     [ring_ptr], ebx
+    mov     esi, ebx
+    mov     edi, SNAP_ORG + meta_tmp
+    mov     ecx, 96
+    call    copy_from_high
+    mov     esi, [ring_ptr]
+    add     esi, 4224
+    mov     edi, 0x6000
+    mov     ecx, 4096
+    call    copy_from_high
+    mov     esi, [ring_ptr]
+    add     esi, 128
+    mov     edi, SHELLCODE_BASE
+    mov     ecx, 4096
+    call    copy_from_high
+    dec     word [snap_count]
+    popa
+    pop     es
+    pop     dx
+    mov     [cs:caller_ds], dx
+    mov     ax, SNAP_SEG
+    mov     ds, ax
+    mov     si, meta_tmp
+    mov     cx, 96
+    cld
+    rep     movsb
+    mov     ax, [cs:caller_ds]
+    mov     ds, ax
+    clc
+    retf
+.fail:
+    popa
+    pop     es
+    pop     ds
+    stc
+    retf
+
+caller_ds   dw 0
+
+ring_ptr dd 0
+
+copy_to_high:
+    push    ax
+    push    ebx
+    pushf
+    cli
+    call    unreal_enter
+    cld
+.loop:
+    test    ecx, ecx
+    jz      .done
+    mov     eax, [ds:esi]
+    mov     [es:edi], eax
+    add     esi, 4
+    add     edi, 4
+    sub     ecx, 4
+    jmp     .loop
+.done:
+    mov     ax, SNAP_SEG
+    mov     ds, ax
+    mov     es, ax
+    popf
