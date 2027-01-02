@@ -1688,7 +1688,7 @@ format_one_byte:
     call    out_str
     ret
 .cmpsw:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .cmpsd
     mov     si, str_cmpsw
     jmp     .cmps_go
@@ -1719,7 +1719,7 @@ format_one_byte:
     call    out_str
     ret
 .stosw:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .stosd
     mov     si, str_stosw
     jmp     .stos_go
