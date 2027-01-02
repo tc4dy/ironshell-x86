@@ -5,7 +5,7 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
-command_count       equ 32
+command_count       equ 33
 
 %include "config/errors.asm"
 %include "config/policies.asm"
@@ -297,6 +297,10 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .cp
 
+    mov     di, cmd_mkdir
+    call    strcmp_pfx
+    jz      .mkdir
+
     mov     di, cmd_disasm
     call    strcmp_pfx
     jz      .disasm
@@ -306,7 +310,7 @@ dispatch_cmd:
     jz      .raw
 
     mov     di, cmd_ls
-    call    strcmp_ci
+    call    strcmp_pfx
     jz      .ls
 
     mov     di, cmd_cat
@@ -382,6 +386,8 @@ dispatch_cmd:
 .rename:    call fat_cmd_rename
             jmp .done
 .cp:        call fat_cmd_cp
+            jmp .done
+.mkdir:     call fat_cmd_mkdir
             jmp .done
 .disasm:    call command_disasm
             jmp .done
@@ -1247,6 +1253,8 @@ cmd_show_help:
     mov     si, str_help_rename
     call    log_colored
     mov     si, str_help_cp
+    call    log_colored
+    mov     si, str_help_mkdir
     call    log_colored
     mov     si, str_help_disasm
     call    log_colored
@@ -2161,7 +2169,8 @@ command_logsave:
     jne     .have_name
     mov     si, str_log_default
 .have_name:
-    call    fat_parse_input_name
+    call    fat_resolve_parent
+    jc      .path_fail
     call    fat_stream_begin
     jc      .read_fail
     mov     ax, [log_line_count]
@@ -2215,6 +2224,10 @@ command_logsave:
     mov     si, fat_dispbuf
     mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
+    jmp     .done
+.path_fail:
+    mov     si, str_fat_not_found
+    call    log_error_msg
     jmp     .done
 .read_fail:
     mov     si, str_fat_read_err
@@ -2819,6 +2832,7 @@ str_help_df         db "  df                 Show free clusters on disk", 0
 str_help_rm         db "  rm/del <name>      Delete a FAT12 file", 0
 str_help_rename     db "  rename <old> <new> Rename a FAT12 file", 0
 str_help_cp         db "  cp <src> <dst>     Copy a FAT12 file", 0
+str_help_mkdir      db "  mkdir <dir>        Create a FAT12 directory", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_help_raw        db "  raw               Run shellcode at 0xA000", 0
 str_help_ls         db "  ls                 List FAT12 root directory", 0
@@ -3066,6 +3080,7 @@ cmd_rm              db "RM", 0
 cmd_del             db "DEL", 0
 cmd_rename          db "RENAME", 0
 cmd_cp              db "CP", 0
+cmd_mkdir           db "MKDIR", 0
 cmd_disasm          db "DISASM", 0
 cmd_raw             db "RAW", 0
 cmd_ls              db "LS", 0
@@ -3075,7 +3090,7 @@ cmd_save            db "SAVE", 0
 command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
                     dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
                     dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
-                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_logsave, cmd_df, cmd_rm, cmd_del, cmd_rename, cmd_cp, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
+                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_logsave, cmd_df, cmd_rm, cmd_del, cmd_rename, cmd_cp, cmd_mkdir, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
                     dw cmd_load, cmd_save
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0

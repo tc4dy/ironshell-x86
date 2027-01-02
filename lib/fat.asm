@@ -88,6 +88,156 @@ fat_format_name:
     popa
     ret
 
+fat_cmd_mkdir:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    fat_resolve_parent
+    jc      .notfound
+    call    fat_find_entry
+    jnc     .exists
+    call    fat_load_table
+    jc      .readerr
+    call    fat_find_free_slot
+    jc      .slotfail
+    call    fat_alloc_cluster
+    jc      .diskfull
+    mov     [fat_mk_cluster], ax
+    push    es
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, fat_buf
+    mov     cx, 512
+    xor     al, al
+    cld
+    rep     stosb
+    pop     es
+    mov     di, fat_buf
+    mov     cx, 11
+    mov     al, ' '
+.fill_dot:
+    mov     [di], al
+    inc     di
+    loop    .fill_dot
+    mov     byte [fat_buf], '.'
+    mov     byte [fat_buf + 11], 0x10
+    mov     ax, [fat_mk_cluster]
+    mov     [fat_buf + 26], ax
+    mov     word [fat_buf + 28], 0
+    mov     word [fat_buf + 30], 0
+    mov     di, fat_buf + 32
+    mov     cx, 11
+    mov     al, ' '
+.fill_dotdot:
+    mov     [di], al
+    inc     di
+    loop    .fill_dotdot
+    mov     byte [fat_buf + 32], '.'
+    mov     byte [fat_buf + 33], '.'
+    mov     byte [fat_buf + 43], 0x10
+    mov     ax, [fat_cur_dir]
+    mov     [fat_buf + 58], ax
+    mov     word [fat_buf + 60], 0
+    mov     word [fat_buf + 62], 0
+    mov     ax, [fat_mk_cluster]
+    call    fat_cluster_lba
+    mov     [fat_mk_lba], ax
+    mov     bx, fat_buf
+    call    fat_write_sector
+    jc      .writeerr
+    mov     ax, [fat_slot_lba]
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .readerr
+    mov     di, fat_buf
+    add     di, [fat_slot_off]
+    mov     cx, 32
+    xor     al, al
+.clear_entry:
+    mov     [di], al
+    inc     di
+    dec     cx
+    jnz     .clear_entry
+    mov     si, fat_namebuf
+    mov     di, fat_buf
+    add     di, [fat_slot_off]
+    mov     cx, 11
+.copy_name:
+    mov     al, [si]
+    mov     [di], al
+    inc     si
+    inc     di
+    dec     cx
+    jnz     .copy_name
+    mov     di, fat_buf
+    add     di, [fat_slot_off]
+    mov     byte [di + 11], 0x10
+    mov     ax, [fat_mk_cluster]
+    mov     [di + 26], ax
+    mov     word [di + 28], 0
+    mov     word [di + 30], 0
+    mov     ax, [fat_slot_lba]
+    mov     bx, fat_buf
+    call    fat_write_sector
+    jc      .writeerr
+    call    fat_sync_table
+    jc      .writeerr
+    mov     si, str_fat_mkdir_ok
+    call    log_partial
+    mov     si, fat_namebuf
+    call    fat_format_short
+    mov     si, fat_dispbuf
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.usage:
+    mov     si, str_fat_mkdir_usage
+    call    log_error_msg
+    popa
+    stc
+    ret
+.notfound:
+    mov     si, str_fat_not_found
+    call    log_error_msg
+    popa
+    stc
+    ret
+.exists:
+    mov     si, str_fat_exists
+    call    log_error_msg
+    popa
+    stc
+    ret
+.slotfail:
+    mov     si, str_fat_no_slot
+    call    log_error_msg
+    popa
+    stc
+    ret
+.diskfull:
+    mov     si, str_fat_disk_full
+    call    log_error_msg
+    popa
+    stc
+    ret
+.readerr:
+    mov     si, str_fat_read_err
+    call    log_error_msg
+    popa
+    stc
+    ret
+.writeerr:
+    mov     si, str_fat_write_err
+    call    log_error_msg
+    popa
+    stc
+    ret
+
 fat_cmd_cp:
     pusha
     mov     si, input_buf
@@ -95,7 +245,8 @@ fat_cmd_cp:
     call    skip_spaces_si
     cmp     byte [si], 0
     je      .usage
-    call    fat_parse_input_name
+    call    fat_resolve_parent
+    jc      .notfound
     call    fat_find_entry
     jc      .notfound
     test    byte [fat_found_attr], 0x10
@@ -130,7 +281,8 @@ fat_cmd_cp:
     call    skip_spaces_si
     cmp     byte [si], 0
     je      .usage
-    call    fat_parse_input_name
+    call    fat_resolve_parent
+    jc      .notfound
     mov     si, fat_namebuf
     mov     di, fat_cp_srcname
     mov     cx, 11
@@ -238,15 +390,19 @@ fat_cmd_rename:
     call    skip_spaces_si
     cmp     byte [si], 0
     je      .usage
-    call    fat_parse_input_name
+    call    fat_resolve_parent
+    jc      .notfound
+    mov     ax, [fat_cur_dir]
+    mov     [fat_ren_dir], ax
     call    fat_find_entry
     jc      .notfound
-    test    byte [fat_found_attr], 0x10
-    jnz     .isdir
     mov     ax, [fat_found_lba]
     mov     [fat_ren_lba], ax
     mov     ax, [fat_found_off]
     mov     [fat_ren_off], ax
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
 .skip_old:
     cmp     byte [si], 0
     je      .usage
@@ -258,7 +414,11 @@ fat_cmd_rename:
     call    skip_spaces_si
     cmp     byte [si], 0
     je      .usage
-    call    fat_parse_input_name
+    call    fat_resolve_parent
+    jc      .notfound
+    mov     ax, [fat_cur_dir]
+    cmp     ax, [fat_ren_dir]
+    jne     .cross_dir
     call    fat_find_entry
     jc      .target_free
     mov     ax, [fat_found_lba]
@@ -321,6 +481,12 @@ fat_cmd_rename:
     popa
     stc
     ret
+.cross_dir:
+    mov     si, str_fat_cross_dir
+    call    log_error_msg
+    popa
+    stc
+    ret
 .readerr:
     mov     si, str_fat_read_err
     call    log_error_msg
@@ -341,7 +507,8 @@ fat_cmd_rm:
     call    skip_spaces_si
     cmp     byte [si], 0
     je      .usage
-    call    fat_parse_input_name
+    call    fat_resolve_parent
+    jc      .notfound
     call    fat_find_entry
     jc      .notfound
     test    byte [fat_found_attr], 0x10
@@ -443,47 +610,35 @@ fat_cmd_df:
     stc
     ret
 
-fat_cmd_ls:
-    pusha
-    mov     si, str_fat_ls_hdr
-    mov     bl, LOG_SLOT_ACCENT
-    call    log_colored
-
-    mov     word [fat_count], 0
-    mov     word [fat_sec], 0
-.sec_loop:
-    cmp     word [fat_sec], FAT_ROOT_SECTORS
-    jae     .done
-    mov     ax, FAT_ROOT_LBA
-    add     ax, [fat_sec]
-    mov     bx, fat_buf
-    call    fat_read_sector
-    jc      .err
+fat_list_sector:
     mov     word [fat_off], 0
-.entry_loop:
+.entry:
     cmp     word [fat_off], 512
-    jae     .next_sec
+    jae     .nostop
+    mov     bx, [fat_off]
     mov     si, fat_buf
-    add     si, [fat_off]
+    add     si, bx
     mov     al, [si]
     test    al, al
-    jz      .done
+    jz      .stop
     cmp     al, 0xE5
-    je      .next_entry
+    je      .next
+    cmp     al, '.'
+    je      .next
     mov     al, [si + 11]
     test    al, 0x08
-    jnz     .next_entry
+    jnz     .next
     mov     ah, al
     and     ah, 0x0F
     cmp     ah, 0x0F
-    je      .next_entry
+    je      .next
     mov     [fat_attr], al
     mov     ax, [si + 28]
     mov     [fat_size], ax
-    call    fat_format_name
+    call    fat_format_short
     mov     si, str_fat_ls_pfx
     call    log_partial
-    mov     si, fat_namebuf
+    mov     si, fat_dispbuf
     call    log_partial
     test    byte [fat_attr], 0x10
     jz      .show_size
@@ -500,25 +655,111 @@ fat_cmd_ls:
     mov     bl, LOG_SLOT_NORMAL
     call    log_colored
     inc     word [fat_count]
-.next_entry:
+.next:
     add     word [fat_off], 32
-    jmp     .entry_loop
-.next_sec:
+    jmp     .entry
+.stop:
+    stc
+    ret
+.nostop:
+    clc
+    ret
+
+fat_list_dir:
+    mov     word [fat_count], 0
+    cmp     word [fat_cur_dir], 0
+    jne     .subdir
+    mov     word [fat_sec], 0
+.root_loop:
+    cmp     word [fat_sec], FAT_ROOT_SECTORS
+    jae     .done
+    mov     ax, FAT_ROOT_LBA
+    add     ax, [fat_sec]
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .err
+    call    fat_list_sector
+    jc      .done
     inc     word [fat_sec]
-    jmp     .sec_loop
+    jmp     .root_loop
+.subdir:
+    mov     ax, [fat_cur_dir]
+    mov     [fat_walk_cluster], ax
+    mov     word [fat_walk_guard], 0
+.cluster_loop:
+    mov     ax, [fat_walk_cluster]
+    cmp     ax, 2
+    jb      .done
+    cmp     ax, 0xFF8
+    jae     .done
+    inc     word [fat_walk_guard]
+    cmp     word [fat_walk_guard], FAT_TOTAL_SECTORS - FAT_DATA_LBA + 4
+    ja      .done
+    call    fat_cluster_lba
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .err
+    call    fat_list_sector
+    jc      .done
+    mov     ax, [fat_walk_cluster]
+    call    fat_next_cluster
+    jc      .done
+    mov     [fat_walk_cluster], ax
+    jmp     .cluster_loop
 .done:
     cmp     word [fat_count], 0
-    jne     .out
+    jne     .ok
     mov     si, str_fat_empty
     mov     bl, LOG_SLOT_DIM
     call    log_colored
-.out:
-    popa
+.ok:
+    clc
     ret
 .err:
     mov     si, str_fat_read_err
     call    log_error_msg
+    stc
+    ret
+
+fat_cmd_ls:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .root
+    call    fat_resolve_parent
+    jc      .notfound
+    call    fat_find_entry
+    jc      .notfound
+    test    byte [fat_found_attr], 0x10
+    jz      .notdir
+    mov     ax, [fat_found_cluster]
+    cmp     ax, 2
+    jb      .notfound
+    mov     [fat_cur_dir], ax
+    mov     si, str_fat_dir_hdr
+    jmp     .header
+.root:
+    mov     word [fat_cur_dir], 0
+    mov     si, str_fat_ls_hdr
+.header:
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    call    fat_list_dir
     popa
+    ret
+.notfound:
+    mov     si, str_fat_not_found
+    call    log_error_msg
+    popa
+    stc
+    ret
+.notdir:
+    mov     si, str_fat_not_dir
+    call    log_error_msg
+    popa
+    stc
     ret
 
 fat_parse_input_name:
@@ -580,44 +821,207 @@ fat_parse_input_name:
     popa
     ret
 
+fat_parse_component_adv:
+    push    ax
+    push    cx
+    push    di
+    mov     di, fat_namebuf
+    mov     cx, 11
+    mov     al, ' '
+.fill:
+    mov     [di], al
+    inc     di
+    loop    .fill
+    mov     di, fat_namebuf
+    mov     cx, 8
+.base:
+    test    cx, cx
+    jz      .skip_base
+    mov     al, [si]
+    test    al, al
+    jz      .done
+    cmp     al, ' '
+    je      .done
+    cmp     al, '/'
+    je      .done
+    cmp     al, '\'
+    je      .done
+    cmp     al, '.'
+    je      .dot
+    call    to_upper
+    mov     [di], al
+    inc     di
+    inc     si
+    dec     cx
+    jmp     .base
+.skip_base:
+    mov     al, [si]
+    test    al, al
+    jz      .done
+    cmp     al, ' '
+    je      .done
+    cmp     al, '/'
+    je      .done
+    cmp     al, '\'
+    je      .done
+    cmp     al, '.'
+    je      .dot
+    inc     si
+    jmp     .skip_base
+.dot:
+    inc     si
+    mov     di, fat_namebuf + 8
+    mov     cx, 3
+.ext:
+    test    cx, cx
+    jz      .done
+    mov     al, [si]
+    test    al, al
+    jz      .done
+    cmp     al, ' '
+    je      .done
+    cmp     al, '/'
+    je      .done
+    cmp     al, '\'
+    je      .done
+    call    to_upper
+    mov     [di], al
+    inc     di
+    inc     si
+    dec     cx
+    jmp     .ext
+.done:
+    pop     di
+    pop     cx
+    pop     ax
+    ret
+
+fat_resolve_parent:
+    push    ax
+    push    bx
+    mov     word [fat_cur_dir], 0
+.loop:
+    mov     al, [si]
+    test    al, al
+    jz      .fail
+    cmp     al, ' '
+    je      .fail
+    cmp     al, '/'
+    je      .fail
+    cmp     al, '\'
+    je      .fail
+    call    fat_parse_component_adv
+    mov     al, [si]
+    cmp     al, '/'
+    je      .slash
+    cmp     al, '\'
+    je      .slash
+    pop     bx
+    pop     ax
+    clc
+    ret
+.slash:
+    inc     si
+    call    fat_find_entry
+    jc      .fail
+    test    byte [fat_found_attr], 0x10
+    jz      .fail
+    mov     ax, [fat_found_cluster]
+    cmp     ax, 2
+    jb      .fail
+    mov     [fat_cur_dir], ax
+    jmp     .loop
+.fail:
+    pop     bx
+    pop     ax
+    stc
+    ret
+
 fat_find_entry:
     pusha
-    mov     word [fat_sec], 0
-.sec:
-    cmp     word [fat_sec], FAT_ROOT_SECTORS
+    mov     ax, [fat_cur_dir]
+    test    ax, ax
+    jz      .root_start
+    mov     [fat_walk_cluster], ax
+    mov     word [fat_walk_guard], 0
+.cluster_loop:
+    mov     ax, [fat_walk_cluster]
+    cmp     ax, 2
+    jb      .notfound
+    cmp     ax, 0xFF8
     jae     .notfound
-    mov     ax, FAT_ROOT_LBA
-    add     ax, [fat_sec]
+    inc     word [fat_walk_guard]
+    cmp     word [fat_walk_guard], FAT_TOTAL_SECTORS - FAT_DATA_LBA + 4
+    ja      .notfound
+    call    fat_cluster_lba
+    mov     [fat_walk_lba], ax
     mov     bx, fat_buf
     call    fat_read_sector
     jc      .notfound
+    call    fat_find_in_sector
+    jc      .next_cluster
+    jmp     .found
+.next_cluster:
+    mov     ax, [fat_walk_cluster]
+    call    fat_next_cluster
+    jc      .notfound
+    mov     [fat_walk_cluster], ax
+    jmp     .cluster_loop
+.root_start:
+    mov     word     [fat_walk_sec], 0
+.root_loop:
+    cmp     word [fat_walk_sec], FAT_ROOT_SECTORS
+    jae     .notfound
+    mov     ax, FAT_ROOT_LBA
+    add     ax, [fat_walk_sec]
+    mov     [fat_walk_lba], ax
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .notfound
+    call    fat_find_in_sector
+    jc      .next_root
+    jmp     .found
+.next_root:
+    inc     word [fat_walk_sec]
+    jmp     .root_loop
+.found:
+    popa
+    clc
+    ret
+.notfound:
+    popa
+    stc
+    ret
+
+fat_find_in_sector:
     mov     word [fat_off], 0
 .entry:
     cmp     word [fat_off], 512
-    jae     .nextsec
+    jae     .miss
     mov     bx, [fat_off]
     mov     si, fat_buf
     add     si, bx
     cmp     byte [si], 0
-    je      .notfound
+    je      .miss
     cmp     byte [si], 0xE5
-    je      .nextentry
+    je      .next
     mov     al, [si + 11]
     test    al, 0x08
-    jnz     .nextentry
+    jnz     .next
     mov     ah, al
     and     ah, 0x0F
     cmp     ah, 0x0F
-    je      .nextentry
+    je      .next
     mov     di, fat_namebuf
     mov     cx, 11
 .cmp:
     mov     al, [si]
     cmp     al, [di]
-    jne     .nextentry
+    jne     .next
     inc     si
     inc     di
-    loop    .cmp
+    dec     cx
+    jnz     .cmp
     mov     bx, [fat_off]
     mov     si, fat_buf
     add     si, bx
@@ -629,22 +1033,16 @@ fat_find_entry:
     mov     [fat_found_size + 2], ax
     mov     al, [si + 11]
     mov     [fat_found_attr], al
-    mov     ax, [fat_sec]
-    add     ax, FAT_ROOT_LBA
+    mov     ax, [fat_walk_lba]
     mov     [fat_found_lba], ax
     mov     ax, [fat_off]
     mov     [fat_found_off], ax
-    popa
     clc
     ret
-.nextentry:
+.next:
     add     word [fat_off], 32
     jmp     .entry
-.nextsec:
-    inc     word [fat_sec]
-    jmp     .sec
-.notfound:
-    popa
+.miss:
     stc
     ret
 
@@ -720,7 +1118,8 @@ fat_cmd_cat:
     call    skip_spaces_si
     cmp     byte [si], 0
     je      .usage
-    call    fat_parse_input_name
+    call    fat_resolve_parent
+    jc      .notfound
     call    fat_find_entry
     jc      .notfound
     test    byte [fat_found_attr], 0x10
@@ -874,7 +1273,8 @@ fat_cmd_load:
     call    skip_spaces_si
     cmp     byte [si], 0
     je      .usage
-    call    fat_parse_input_name
+    call    fat_resolve_parent
+    jc      .notfound
     call    fat_find_entry
     jc      .notfound
     test    byte [fat_found_attr], 0x10
@@ -1083,8 +1483,10 @@ fat_table_set:
 
 fat_find_free_slot:
     pusha
+    cmp     word [fat_cur_dir], 0
+    jne     .subdir
     mov     word [fat_sec], 0
-.sec:
+.root_sec:
     cmp     word [fat_sec], FAT_ROOT_SECTORS
     jae     .full
     mov     ax, FAT_ROOT_LBA
@@ -1093,18 +1495,18 @@ fat_find_free_slot:
     call    fat_read_sector
     jc      .full
     mov     word [fat_off], 0
-.entry:
+.root_entry:
     cmp     word [fat_off], 512
-    jae     .nextsec
+    jae     .root_next
     mov     bx, [fat_off]
     mov     al, [fat_buf + bx]
     test    al, al
-    jz      .found
+    jz      .found_root
     cmp     al, 0xE5
-    je      .found
+    je      .found_root
     add     word [fat_off], 32
-    jmp     .entry
-.found:
+    jmp     .root_entry
+.found_root:
     mov     ax, [fat_sec]
     add     ax, FAT_ROOT_LBA
     mov     [fat_slot_lba], ax
@@ -1113,9 +1515,83 @@ fat_find_free_slot:
     popa
     clc
     ret
-.nextsec:
+.root_next:
     inc     word [fat_sec]
-    jmp     .sec
+    jmp     .root_sec
+.subdir:
+    mov     ax, [fat_cur_dir]
+    mov     [fat_walk_cluster], ax
+    mov     word [fat_walk_guard], 0
+.sub_loop:
+    mov     ax, [fat_walk_cluster]
+    cmp     ax, 2
+    jb      .full
+    cmp     ax, 0xFF8
+    jae     .extend
+    inc     word [fat_walk_guard]
+    cmp     word [fat_walk_guard], FAT_TOTAL_SECTORS - FAT_DATA_LBA + 4
+    ja      .full
+    call    fat_cluster_lba
+    mov     [fat_walk_lba], ax
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .full
+    mov     word [fat_off], 0
+.sub_entry:
+    cmp     word [fat_off], 512
+    jae     .sub_next
+    mov     bx, [fat_off]
+    mov     al, [fat_buf + bx]
+    test    al, al
+    jz      .found_sub
+    cmp     al, 0xE5
+    je      .found_sub
+    add     word [fat_off], 32
+    jmp     .sub_entry
+.found_sub:
+    mov     ax, [fat_walk_lba]
+    mov     [fat_slot_lba], ax
+    mov     ax, [fat_off]
+    mov     [fat_slot_off], ax
+    popa
+    clc
+    ret
+.sub_next:
+    mov     ax, [fat_walk_cluster]
+    mov     [fat_walk_last], ax
+    call    fat_next_cluster
+    jc      .full
+    mov     [fat_walk_cluster], ax
+    jmp     .sub_loop
+.extend:
+    call    fat_alloc_cluster
+    jc      .full
+    mov     [fat_walk_new], ax
+    mov     bx, ax
+    mov     ax, [fat_walk_last]
+    call    fat_table_set
+    mov     ax, [fat_walk_new]
+    call    fat_cluster_lba
+    mov     [fat_walk_lba], ax
+    push    es
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, fat_buf
+    mov     cx, 512
+    xor     al, al
+    cld
+    rep     stosb
+    pop     es
+    mov     ax, [fat_walk_lba]
+    mov     bx, fat_buf
+    call    fat_write_sector
+    jc      .full
+    mov     ax, [fat_walk_lba]
+    mov     [fat_slot_lba], ax
+    mov     word [fat_slot_off], 0
+    popa
+    clc
+    ret
 .full:
     popa
     stc
@@ -1470,7 +1946,8 @@ fat_cmd_save:
     call    skip_spaces_si
     cmp     byte [si], 0
     je      .usage
-    call    fat_parse_input_name
+    call    fat_resolve_parent
+    jc      .notfound
 .skip_name:
     cmp     byte [si], 0
     je      .usage
@@ -1575,6 +2052,10 @@ fat_cmd_save:
     pop     es
     mov     si, str_fat_write_err
     call    log_error_msg
+    jmp     .done
+.notfound:
+    mov     si, str_fat_not_found
+    call    log_error_msg
 .done:
     popa
     ret
@@ -1621,6 +2102,16 @@ fat_cp_size      dw 0
 fat_cp_rem       dw 0
 fat_cp_guard     dw 0
 fat_cp_srcname   times 11 db 0
+fat_cur_dir      dw 0
+fat_walk_cluster dw 0
+fat_walk_last    dw 0
+fat_walk_new     dw 0
+fat_walk_lba     dw 0
+fat_walk_sec     dw 0
+fat_walk_guard   dw 0
+fat_ren_dir      dw 0
+fat_mk_cluster   dw 0
+fat_mk_lba       dw 0
 fat_st_buf       times 512 db 0
 fat_remain       dw 0
 fat_cluster      dw 0
@@ -1678,5 +2169,11 @@ str_fat_cp_ok    db "[FAT] copied ", 0
 str_fat_cp_to    db " bytes to ", 0
 str_fat_same_file db "[ERR] Source and destination are the same.", 0
 str_fat_cp_large db "[ERR] Source file is too large to copy.", 0
+str_fat_cross_dir db "[ERR] Cross-directory rename is not supported.", 0
+str_fat_dir_hdr  db "[FAT] directory listing:", 0
+str_fat_not_dir  db "[ERR] Entry is not a directory.", 0
+str_fat_no_slot  db "[ERR] No free directory slot.", 0
+str_fat_mkdir_usage db "[ERR] Use: mkdir <dirname>", 0
+str_fat_mkdir_ok db "[FAT] created directory ", 0
 
 %endif
