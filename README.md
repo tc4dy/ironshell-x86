@@ -1,13 +1,13 @@
 ![Logo](/assets/ironshell_x86_banner.svg)
 
-# ironshell-x86 – Bare-Metal Shellcode Sandbox
+# ironshell-x86 – Bare-Metal 16/32-bit Shellcode Sandbox & Debugger
 
-**ironshell-x86** is a bare-metal x86 shellcode execution and analysis environment written entirely in 16-bit Assembly. It runs directly from a bootable disk image — no OS, no runtime, no libc. Just raw silicon.
+**ironshell-x86** is a bare-metal x86 shellcode execution, analysis and debugging environment written in NASM Assembly. The shell, FAT12 filesystem and 21 payload modules stay in 16-bit real mode while an optional `pm32` engine runs user shellcode in a 32-bit protected-mode ring 3 sandbox with paging, exception recovery, a live 4-panel cockpit, a built-in mini assembler and time-travel undo. It boots directly from a raw disk image with no OS, runtime or libc.
 
-[![Architecture](https://img.shields.io/badge/arch-x86%2016--bit-556B2F?style=flat-square)](#)
+[![Architecture](https://img.shields.io/badge/arch-x86%2016%2F32--bit-556B2F?style=flat-square)](#)
 [![Language](https://img.shields.io/badge/language-NASM%20Assembly-7CFC00?style=flat-square)](#)
-[![Mode](https://img.shields.io/badge/mode-Ring%200%20%2F%20Real%20Mode-2E8B57?style=flat-square)](#)
-[![Sandbox](https://img.shields.io/badge/sandbox-v2.2.0-ADFF2F?style=flat-square)](#)
+[![Mode](https://img.shields.io/badge/mode-Real%20Mode%20%2B%20Ring%203-2E8B57?style=flat-square)](#)
+[![Sandbox](https://img.shields.io/badge/sandbox-v2.2.1-ADFF2F?style=flat-square)](#)
 [![Payloads](https://img.shields.io/badge/payloads-21%20injectable%20modules-006400?style=flat-square)](#)
 [![Boot](https://img.shields.io/badge/boot-MBR%20%2B%202--Stage%20Loader-00FF7F?style=flat-square)](#)
 
