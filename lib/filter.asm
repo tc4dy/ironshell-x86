@@ -9,6 +9,9 @@ FILTER_WARN     equ 0x02
 FILTER_ERROR    equ 0x03
 FILTER_SUCCESS  equ 0x04
 FILTER_ACCENT   equ 0x05
+FILTER_NORMAL   equ 0x06
+FILTER_BRIGHT   equ 0x07
+FILTER_MAX      equ 0x07
 
 COL_SUCCESS     equ 0x0A
 COL_ERROR       equ 0x0C
@@ -24,7 +27,7 @@ filter_api_name:  jmp strict near filter_get_name
 filter_api_list:  jmp strict near filter_list_entry
 
 filter_set:
-    cmp     al, FILTER_ACCENT
+    cmp     al, FILTER_MAX
     ja      .reject
     mov     [active_filter], al
     clc
@@ -75,8 +78,22 @@ filter_match:
 
 .chk_accent:
     cmp     bl, FILTER_ACCENT
-    jne     .fail
+    jne     .chk_normal
     cmp     al, LOG_SLOT_ACCENT
+    je      .pass
+    jmp     .fail
+
+.chk_normal:
+    cmp     bl, FILTER_NORMAL
+    jne     .chk_bright
+    cmp     al, LOG_SLOT_NORMAL
+    je      .pass
+    jmp     .fail
+
+.chk_bright:
+    cmp     bl, FILTER_BRIGHT
+    jne     .fail
+    cmp     al, LOG_SLOT_BRIGHT
     je      .pass
     jmp     .fail
 
@@ -115,7 +132,7 @@ filter_list_entry:
     push    ax
     push    cx
     push    dx
-    cmp     al, FILTER_ACCENT
+    cmp     al, FILTER_MAX
     ja      .bad
     xor     ah, ah
     mov     cx, 11
@@ -146,5 +163,7 @@ filter_names:
     db "ERROR     ", 0
     db "SUCCESS   ", 0
     db "ACCENT    ", 0
+    db "NORMAL    ", 0
+    db "BRIGHT    ", 0
 
 times FILTER_MAX_BYTES - ($ - $$) db 0

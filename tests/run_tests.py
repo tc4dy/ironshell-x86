@@ -300,7 +300,12 @@ def run_tests():
 
         machine.send("filter 0")
         out = machine.send("filters")
-        check("ALL" in out and "ERROR" in out, out)
+        check("ALL" in out and "ERROR" in out and "NORMAL" in out and "BRIGHT" in out, out)
+        out = machine.send("filter 6")
+        check("Log filter updated" in out, out)
+        out = machine.send("filter 9")
+        check("Invalid filter" in out, out)
+        machine.send("filter 0")
 
         out = machine.send("bogus")
         check("Unknown command" in out, out)

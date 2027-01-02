@@ -965,7 +965,7 @@ cmd_set_filter:
     call    skip_spaces_si
     call    parse_decimal_si
     jc      .bad
-    cmp     ax, 5
+    cmp     ax, 7
     ja      .bad
 
     call    filter_set_selected
@@ -1025,6 +1025,10 @@ cmd_list_filters:
     mov     si, str_filter_4
     call    log_colored
     mov     si, str_filter_5
+    call    log_colored
+    mov     si, str_filter_6
+    call    log_colored
+    mov     si, str_filter_7
     call    log_colored
     call    log_separator
     popa
@@ -3599,7 +3603,7 @@ str_help_info       db "  info             Display memory and module layout", 0
 str_help_clear      db "  clear            Clear the execution log panel", 0
 str_help_theme      db "  theme <1-5>      Set color theme", 0
 str_help_themes     db "  themes           List all available themes", 0
-str_help_filter     db "  filter <0-5>     Filter log by color", 0
+str_help_filter     db "  filter <0-7>     Filter log by color", 0
 str_help_filters    db "  filters          List all available log filters", 0
 str_help_errors     db "  errors           Show last error and description", 0
 str_help_write      db "  poke fill loadhex  Edit memory", 0
@@ -3630,7 +3634,7 @@ str_err_bad_idx     db "[ERR] Invalid index. Provide a decimal number.", 0
 str_err_oob         db "[ERR] Index out of range.", 0
 str_err_bad_addr    db "[ERR] Invalid address. Use hex: dump 7c00", 0
 str_err_theme       db "[ERR] Invalid theme. Use: theme <1-5>", 0
-str_err_filter      db "[ERR] Invalid filter. Use: filter <0-5>", 0
+str_err_filter      db "[ERR] Invalid filter. Use: filter <0-7>", 0
 str_policy_hdr      db "[POLICY] Active policy: ", 0
 str_policy_sep      db " - ", 0
 str_policy_0        db "allow all", 0
@@ -3663,6 +3667,8 @@ str_filter_2        db "  2 - WARN    : Show warning entries only", 0
 str_filter_3        db "  3 - ERROR   : Show error entries only", 0
 str_filter_4        db "  4 - SUCCESS : Show success entries only", 0
 str_filter_5        db "  5 - ACCENT  : Show accent entries only", 0
+str_filter_6        db "  6 - NORMAL  : Show normal text entries only", 0
+str_filter_7        db "  7 - BRIGHT  : Show bright text entries only", 0
 str_err_hdr         db "[ERRORS] Last error status:", 0
 str_err_pfx         db "  Code : 0x", 0
 str_err_desc        db "  Desc : ", 0
@@ -3675,7 +3681,7 @@ str_errstr_oob      db "Index out of range", 0
 str_errstr_no_pl    db "No payload selected", 0
 str_errstr_bad_addr db "Invalid hex address", 0
 str_errstr_theme    db "Invalid theme index (1-5)", 0
-str_errstr_filter   db "Invalid filter index (0-5)", 0
+str_errstr_filter   db "Invalid filter index (0-7)", 0
 str_errstr_e820     db "E820 memory map query failed", 0
 str_errstr_unknown  db "Unknown error", 0
 str_errstr_fault    db "CPU exception during payload execution", 0
