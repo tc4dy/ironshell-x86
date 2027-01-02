@@ -744,9 +744,10 @@ fat_list_dir:
     jne     .subdir
     mov     word [fat_sec], 0
 .root_loop:
-    cmp     word [fat_sec], FAT_ROOT_SECTORS
+    mov     ax, [fat_root_secs]
+    cmp     word [fat_sec], ax
     jae     .done
-    mov     ax, FAT_ROOT_LBA
+    mov     ax, [fat_root_lba]
     add     ax, [fat_sec]
     mov     bx, fat_buf
     call    fat_read_sector
@@ -766,8 +767,10 @@ fat_list_dir:
     cmp     ax, 0xFF8
     jae     .done
     inc     word [fat_walk_guard]
-    cmp     word [fat_walk_guard], FAT_TOTAL_SECTORS - FAT_DATA_LBA + 4
+    mov     ax, [fat_guard_limit]
+    cmp     word [fat_walk_guard], ax
     ja      .done
+    mov     ax, [fat_walk_cluster]
     call    fat_cluster_lba
     mov     bx, fat_buf
     call    fat_read_sector
