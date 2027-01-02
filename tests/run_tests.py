@@ -130,6 +130,8 @@ def run_tests():
     results = []
     try:
         check("[CPUID]" in machine.boot_output or "[A20]" in machine.boot_output, "boot environment checks missing")
+        out = machine.send("undo")
+        check("no snapshot available" in out, out)
 
         out = machine.send("sandbox policy")
         check("Active policy: 1 - block dangerous" in out, out)
