@@ -429,3 +429,111 @@ isr_stub_%+stvec:
     push    dword stvec
     jmp     isr_common
 %assign stvec stvec+1
+%endrep
+
+isr_stub_80:
+    push    dword 0
+    push    dword 0x80
+    jmp     isr_common
+
+isr_common:
+    mov     [(PM32_ORG + ctx_eax)], eax
+    mov     [(PM32_ORG + ctx_ebx)], ebx
+    mov     [(PM32_ORG + ctx_ecx)], ecx
+    mov     [(PM32_ORG + ctx_edx)], edx
+    mov     [(PM32_ORG + ctx_esi)], esi
+    mov     [(PM32_ORG + ctx_edi)], edi
+    mov     [(PM32_ORG + ctx_ebp)], ebp
+    mov     ax, 0x0010
+    mov     ds, ax
+    mov     es, ax
+    mov     fs, ax
+    mov     gs, ax
+    cld
+    mov     eax, [esp]
+    mov     [(PM32_ORG + ctx_vec)], eax
+    mov     eax, [esp + 4]
+    mov     [(PM32_ORG + ctx_err)], eax
+    mov     eax, [esp + 8]
+    mov     [(PM32_ORG + ctx_eip)], eax
+    mov     eax, [esp + 16]
+    and     eax, 0xFFFEFEFF
+    mov     [(PM32_ORG + ctx_eflags)], eax
+    mov     eax, [esp + 20]
+    mov     [(PM32_ORG + ctx_esp)], eax
+    mov     [(PM32_ORG + ctx_fault_esp)], eax
+    mov     ax, [esp + 24]
+    mov     [(PM32_ORG + ctx_fault_ss)], ax
+    mov     eax, 0
+    cmp     dword [(PM32_ORG + ctx_vec)], 14
+    jne     .no_cr2
+    mov     eax, cr2
+.no_cr2:
+    mov     [(PM32_ORG + ctx_cr2)], eax
+    mov     eax, [(PM32_ORG + ctx_vec)]
+    cmp     eax, 0x80
+    jne     .not_exit
+    mov     dword [(PM32_ORG + ctx_status)], 0
+    jmp     unwind_pm
+.not_exit:
+    cmp     eax, 1
+    jne     .is_fault
+    mov     dword [(PM32_ORG + ctx_status)], 2
+    jmp     unwind_pm
+.is_fault:
+    mov     dword [(PM32_ORG + ctx_status)], 1
+    jmp     unwind_pm
+
+unwind_pm:
+    cli
+    mov     eax, cr0
+    and     eax, 0x7FFFFFFF
+    mov     cr0, eax
+    xor     eax, eax
+    mov     cr3, eax
+    mov     ax, 0x0030
+    mov     ds, ax
+    mov     es, ax
+    mov     fs, ax
+    mov     gs, ax
+    mov     ss, ax
+    mov     esp, 0x00003E00
+    jmp     dword 0x0028:ret16_pm
+
+BITS 16
+ret16_pm:
+    mov     ax, 0x0030
+    mov     ds, ax
+    mov     es, ax
+    mov     fs, ax
+    mov     gs, ax
+    mov     ss, ax
+    lidt    [cs:idtr_real]
+    mov     eax, cr0
+    and     al, 0xFE
+    mov     cr0, eax
+    jmp     0x2400:ret16_real
+
+ret16_real:
+    mov     ax, PM32_SEG
+    mov     ds, ax
+    mov     ax, [caller_ss]
+    mov     ss, ax
+    mov     sp, [caller_sp]
+    mov     ax, [ctx_status]
+    push    ax
+    mov     ax, [caller_ds]
+    mov     ds, ax
+    mov     ax, [cs:caller_es]
+    mov     es, ax
+    pop     ax
+    sti
+    cmp     ax, 1
+    je      .fault_ret
+    clc
+    retf
+.fault_ret:
+    stc
+    retf
+
+times PM32_MAX_BYTES - ($ - $$) db 0
