@@ -141,7 +141,7 @@ PANEL_END_ROW           equ 22
 PROMPT_ROW              equ 23
 STATUS_ROW              equ 24
 
-LEFT_PANEL_COLS         equ 24
-RIGHT_PANEL_START       equ 25
+LEFT_PANEL_COLS         equ 44
+RIGHT_PANEL_START       equ 45
 
 %endif
