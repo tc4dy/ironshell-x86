@@ -57,7 +57,7 @@ this release was mostly about fixing structural issues and hardening the sandbox
 - added cli and sti to the sandbox opcode scanner hard block list so payloads cannot disable interrupts anymore.
 - added a semantic log color slot table. log lines now store which theme slot they belong to instead of a raw vga attribute, filters keep matching the right category under every theme and existing lines get recolored when the theme changes.
 - added proper ds, es, ss and sp integrity reporting in sandbox post execution. sp mismatches are detected in stage2 and passed to the sandbox so the score drops once per real violation.
-- added qemu verification for the full shell, all 8 payloads, theme switching, filtering and log buffer stress.
+- added qemu verification for the full shell, all 15 payloads, theme switching, filtering and log buffer stress.
 
 ### changed
 

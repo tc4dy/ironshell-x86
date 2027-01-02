@@ -327,7 +327,7 @@ ironshell-x86/
 │   └── policies.asm        # Sandbox policy constants
 ├── core/
 │   ├── ivt.asm             # IVT snapshot/diff routines
-│   ├── payloads.asm        # 8 payload implementations
+│   ├── payloads.asm        # 15 payload implementations
 │   ├── sandbox.asm         # Protection layer
 │   ├── stage2.asm          # Main execution engine
 │   └── sysinfo.asm         # CPUID, A20, E820 checks
@@ -416,7 +416,7 @@ ironshell-x86/
 - **Hardware Info Fixed:** A20 detection uses the correct segment and polarity, RAM and E820 buffers live inside stage2 data instead of absolute low-memory offsets, and E820 output shows correct base/length/type values.
 - **Sandbox Logic Fixed:** Audit-only mode still scans bounds and opcodes, score penalties apply only to new violations, `exec_count` increments, DS/ES/SS/SP checks report real changes, and sandbox policy/score/reset APIs are DS-safe.
 - **UI Polish:** Fixed title/build overlap, payload list colors and bounds, frame border width, status bar overflow, history redraw and log panel scrolling.
-- **Verified in QEMU:** All 8 payloads, theme switching, filter modes, sandbox counters, history and a 22× log buffer stress run passed automated checks.
+- **Verified in QEMU:** All 15 payloads, theme switching, filter modes, sandbox counters, history and a 22× log buffer stress run passed automated checks.
 
 **v1.0** — Initial release
 
