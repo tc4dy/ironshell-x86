@@ -4651,6 +4651,9 @@ cmd_help            db "HELP", 0
 cmd_sel             db "SEL", 0
 cmd_sandbox         db "SANDBOX", 0
 cmd_dump            db "DUMP", 0
+cmd_mode            db "MODE", 0
+cmd_undo            db "UNDO", 0
+cmd_asm             db "ASM", 0
 cmd_theme           db "THEME", 0
 cmd_filter          db "FILTER", 0
 cmd_themes          db "THEMES", 0
@@ -4686,7 +4689,7 @@ command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
                     dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
                     dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
                     dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_logsave, cmd_df, cmd_rm, cmd_del, cmd_rename, cmd_cp, cmd_mkdir, cmd_echo, cmd_runscript, cmd_step, cmd_regs, cmd_break, cmd_trace, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
-                    dw cmd_load, cmd_save
+                    dw cmd_load, cmd_save, cmd_mode, cmd_undo, cmd_asm
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0
 sub_reset           db "RESET", 0
