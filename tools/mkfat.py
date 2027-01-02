@@ -1,7 +1,7 @@
 import struct
 import sys
 
-RESERVED = 177
+RESERVED = 256
 FATS = 2
 FAT_SECTORS = 9
 ROOT_SECTORS = 14
