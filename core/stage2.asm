@@ -3786,6 +3786,7 @@ log_separator:
     ret
 
 ui_redraw_log_panel:
+    jmp     cockpit_redraw_log
     pusha
     push    es
     cld
@@ -3876,15 +3877,7 @@ ui_redraw_log_panel:
     ret
 
 ui_full_redraw:
-    push    es
-    xor     ax, ax
-    mov     es, ax
-    call    ui_draw_frame
-    call    ui_redraw_payload_list
-    call    ui_redraw_log_panel
-    call    ui_draw_statusbar
-    call    ui_draw_prompt
-    pop     es
+    call    cockpit_refresh
     ret
 
 init_payloads:
