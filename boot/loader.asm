@@ -45,85 +45,48 @@ loader_start:
     call    status_writeln
 .a20_done:
 
-    mov     si, msg_load_stage2
+    mov     si, msg_load_table
     mov     bl, COL_OK
     call    status_writeln
-    mov     ax, STAGE2_SEG
-    mov     bx, STAGE2_OFF
-    mov     cx, STAGE2_SECTORS
-    mov     dx, STAGE2_LBA
-    call    disk_load
-    jc      fatal_disk
-    mov     ax, STAGE2_SEG
-    xor     bx, bx
-    mov     cx, STAGE2_MAX_BYTES / 2
-    mov     dx, stage2_checksum
-    call    verify_sum
-    jc      fatal_checksum
 
-    mov     si, msg_load_sandbox
-    mov     bl, COL_OK
-    call    status_writeln
-    mov     ax, SANDBOX_SEG
-    mov     bx, SANDBOX_OFF
-    mov     cx, SANDBOX_SECTORS
-    mov     dx, SANDBOX_LBA
+    xor     ax, ax
+    mov     bx, MODULE_TABLE_ORG
+    mov     cx, 1
+    mov     dx, MODULE_TABLE_LBA
     call    disk_load
     jc      fatal_disk
-    mov     ax, SANDBOX_SEG
-    mov     bx, SANDBOX_OFF
-    mov     cx, SANDBOX_MAX_BYTES / 2
-    mov     dx, sandbox_checksum
-    call    verify_sum
-    jc      fatal_checksum
 
-    mov     si, msg_load_theme
-    mov     bl, COL_OK
-    call    status_writeln
-    mov     ax, THEME_SEG
-    mov     bx, THEME_OFF
-    mov     cx, THEME_SECTORS
-    mov     dx, THEME_LBA
-    call    disk_load
-    jc      fatal_disk
-    mov     ax, THEME_SEG
-    mov     bx, THEME_OFF
-    mov     cx, THEME_MAX_BYTES / 2
-    mov     dx, theme_checksum
-    call    verify_sum
-    jc      fatal_checksum
+    cmp     dword [MODULE_TABLE_ORG], 0x544D5249
+    jne     fatal_checksum
 
-    mov     si, msg_load_filter
-    mov     bl, COL_OK
-    call    status_writeln
-    mov     ax, FILTER_SEG
-    mov     bx, FILTER_OFF
-    mov     cx, FILTER_SECTORS
-    mov     dx, FILTER_LBA
-    call    disk_load
-    jc      fatal_disk
-    mov     ax, FILTER_SEG
-    mov     bx, FILTER_OFF
-    mov     cx, FILTER_MAX_BYTES / 2
-    mov     dx, filter_checksum
-    call    verify_sum
-    jc      fatal_checksum
+    mov     si, MODULE_TABLE_ORG + 8
+    mov     cl, [MODULE_TABLE_ORG + 4]
+    xor     ch, ch
+    test    cx, cx
+    jz      fatal_checksum
 
-    mov     si, msg_load_disasm
-    mov     bl, COL_OK
-    call    status_writeln
-    mov     ax, DISASM_SEG
-    mov     bx, DISASM_OFF
-    mov     cx, DISASM_SECTORS
-    mov     dx, DISASM_LBA
+.load_loop:
+    push    cx
+    push    si
+    mov     ax, [si + 4]
+    mov     bx, [si + 6]
+    mov     cx, [si + 10]
+    mov     dx, [si + 8]
     call    disk_load
     jc      fatal_disk
-    mov     ax, DISASM_SEG
-    xor     bx, bx
-    mov     cx, DISASM_MAX_BYTES / 2
-    mov     dx, disasm_checksum
+    pop     si
+    push    si
+    mov     ax, [si + 4]
+    mov     bx, [si + 6]
+    mov     cx, [si + 10]
+    shl     cx, 8
+    mov     dx, [si + 12]
     call    verify_sum
     jc      fatal_checksum
+    pop     si
+    add     si, 16
+    pop     cx
+    loop    .load_loop
 
     mov     si, msg_launch
     mov     bl, COL_HEADER
