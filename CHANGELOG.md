@@ -4,7 +4,44 @@ all notable changes to ironshell-x86 are documented in this file.
 
 ---
 
-## [2.2.0] - current
+## [2.2.1] - hibrit motor ve canli kokpit
+
+bu surumde 16 bit real mode kabuk ve 21 payload aynen korunurken yanina 32 bit ring 3 calisma motoru canli kokpit mini assembler ve zaman yolculugu eklendi
+
+### eklenenler
+
+- mode komutu ile rm16 ve pm32 arasinda gecis yapilabiliyor
+- pm32 modunda raw step trace regs disasm asm ve poke 32 bit baglamda calisiyor
+- ring 3 shellcode icin gdt idt tss ve kimlik eslemeli sayfalama kuruluyor
+- cpuid ile pae ve nx varsa etkinlestiriliyor yoksa nx unavailable p5 legacy paging ve wx partial raporu yaziliyor
+- page fault general protection invalid opcode ve divide hatalari yakalanip 16 bit kabuga guvenli donuluyor
+- dort bolmeli canli kokpit eklendi solda canli disassembly ve editor sag ustte degisen yazmaclarin vurgulandigi panel sag altta stack hex ve log gorunumu var
+- tab ile payload listesine gecis f2 ile alt gorunum degistirme f3 ile log buyutme f7 ve f8 ile step eklendi
+- tablo tabanli tek gecisli mini assembler eklendi mov push pop xchg lea nop add sub inc dec xor and or cmp test jmp je jz jne jnz call ret int komutlarini destekliyor
+- asm komutu once gecici tampona encode ediyor hata olursa hedef bellege hic yazmiyor
+- zaman yolculugu icin 32 adimlik dongusel snapshot tamponu eklendi
+- her adimda 4 kb shellcode sayfasi ve 4 kb kullanici stack sayfasi ile yazmac durumu e820 ile dogrulanan 1 mb uzeri bellege kaydediliyor
+- her snapshot erisiminde a20 kontrol edilip gerekirse yeniden aciliyor ve unreal mode segment limitleri tazeleniyor
+- undo komutu bellek yazmaclar ve calisma modunu geri yukluyor
+- bpb tabanli modul tablosu ve 256 sektorluk reserved alan eklendi
+- loader modul tablosundan okuma yapiyor fat surucusu tum ofsetleri bpb alanlarindan hesapliyor
+- pm32 asm ve snap modulleri eklendi boyut ve checksum kontrolleri guncellendi
+- seri testler yeni mod komutlari assembler snapshot ve 32 bit hata akislari icin genisletildi
+
+### degisenler
+
+- disk yerlesimi 256 reserved sektor ve yeni modul sektorlerine tasindi
+- kokpit 80x25 icinde 45 sutun sol panel ve 35 sutun sag panel kullanacak sekilde yenilendi
+- baslik cubugunda ironshell-x86 markasi one cikarildi
+- 32 bit disassembler cikitisi 32 bit yazmac adlariyla duzeltildi
+- nx raporu p5 icin dogru ifadelerle guncellendi
+
+### duzeltilenler
+
+- 32 bit yazmac adlarinin yanlis tablo adimiyla bozuk yazdirilmasi duzeltildi
+- assembler tampon temizliginin yanlis segmenti hedeflemesi duzeltildi
+
+## [2.2.1] - previous
 
 ### added
 
