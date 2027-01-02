@@ -105,3 +105,111 @@ pm32_execute:
     mov     [cs:caller_ds], ds
     mov     [cs:caller_es], es
     mov     ax, ss
+    mov     [cs:caller_ss], ax
+    mov     [cs:caller_sp], sp
+    mov     ax, PM32_SEG
+    mov     ds, ax
+    mov     es, ax
+    mov     dword [ctx_status], 0
+    mov     dword [ctx_vec], 0
+    mov     dword [ctx_err], 0
+    mov     dword [ctx_cr2], 0
+    call    pm32_detect
+    call    pm32_setup_paging
+    call    pm32_setup_tables
+    mov     ax, PM32_SEG
+    mov     ds, ax
+    lgdt    [gdtr_src]
+    lidt    [idtr_src]
+    mov     eax, cr0
+    or      eax, 1
+    mov     cr0, eax
+    jmp     dword 0x08:(PM32_ORG + pm_entry32)
+
+pm32_detect:
+    mov     byte [feature_nx], 0
+    mov     byte [feature_pae], 0
+    mov     byte [use_pae], 0
+    mov     eax, 0x80000000
+    cpuid
+    cmp     eax, 0x80000001
+    jb      .done
+    mov     eax, 0x80000001
+    cpuid
+    test    edx, 0x00000040
+    jz      .no_pae
+    mov     byte [feature_pae], 1
+.no_pae:
+    test    edx, 0x00100000
+    jz      .done
+    mov     byte [feature_nx], 1
+    cmp     byte [feature_pae], 0
+    je      .done
+    mov     byte [use_pae], 1
+.done:
+    ret
+
+pm32_setup_paging:
+    mov     ax, 0x3000
+    mov     es, ax
+    cmp     byte [use_pae], 0
+    jne     .pae
+    xor     eax, eax
+    xor     di, di
+    mov     cx, 1024
+    cld
+    rep     stosd
+    mov     dword [es:0], 0x00031007
+    mov     di, 0x1000
+    xor     ebx, ebx
+.legacy_loop:
+    mov     eax, ebx
+    shl     eax, 12
+    mov     edx, 3
+    cmp     ebx, 4
+    je      .legacy_user
+    cmp     ebx, 6
+    je      .legacy_user
+    cmp     ebx, 10
+    je      .legacy_user
+    jmp     .legacy_store
+.legacy_user:
+    mov     edx, 7
+.legacy_store:
+    or      eax, edx
+    mov     [es:di], eax
+    add     di, 4
+    inc     ebx
+    cmp     ebx, 1024
+    jb      .legacy_loop
+    ret
+.pae:
+    xor     eax, eax
+    xor     di, di
+    mov     cx, 8
+    cld
+    rep     stosd
+    mov     dword [es:0], 0x00031001
+    mov     dword [es:4], 0
+    xor     eax, eax
+    mov     di, 0x1000
+    mov     cx, 1024
+    rep     stosd
+    mov     dword [es:0x1000], 0x00032007
+    mov     dword [es:0x1004], 0
+    mov     di, 0x2000
+    xor     ebx, ebx
+.pae_loop:
+    mov     eax, ebx
+    shl     eax, 12
+    mov     edx, 3
+    cmp     ebx, 4
+    je      .pae_user
+    cmp     ebx, 6
+    je      .pae_user
+    cmp     ebx, 10
+    je      .pae_user
+    jmp     .pae_nx
+.pae_user:
+    mov     edx, 7
+.pae_nx:
