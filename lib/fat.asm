@@ -1684,9 +1684,10 @@ fat_load_table:
     pusha
     mov     word [fat_sec], 0
 .loop:
-    cmp     word [fat_sec], FAT_SECTORS
+    mov     ax, [fat_fat_secs]
+    cmp     word [fat_sec], ax
     jae     .ok
-    mov     ax, FAT_RESERVED_SECTORS
+    mov     ax, [fat_rsvd]
     add     ax, [fat_sec]
     mov     bx, fat_table
     mov     cx, [fat_sec]
