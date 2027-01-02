@@ -5,7 +5,7 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
-command_count       equ 35
+command_count       equ 39
 
 %include "config/errors.asm"
 %include "config/policies.asm"
@@ -309,6 +309,22 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .runscript
 
+    mov     di, cmd_step
+    call    strcmp_ci
+    jz      .step
+
+    mov     di, cmd_regs
+    call    strcmp_ci
+    jz      .regs
+
+    mov     di, cmd_break
+    call    strcmp_pfx
+    jz      .break
+
+    mov     di, cmd_trace
+    call    strcmp_pfx
+    jz      .trace
+
     mov     di, cmd_disasm
     call    strcmp_pfx
     jz      .disasm
@@ -400,6 +416,14 @@ dispatch_cmd:
 .echo:      call command_echo
             jmp .done
 .runscript: call command_runscript
+            jmp .done
+.step:      call command_step
+            jmp .done
+.regs:      call command_regs
+            jmp .done
+.break:     call command_break
+            jmp .done
+.trace:     call command_trace
             jmp .done
 .disasm:    call command_disasm
             jmp .done
@@ -622,6 +646,7 @@ fault_handler:
     sti
     call    sandbox_recover_cmd
     call    fault_uninstall
+    mov     byte [dbg_running], 0
     mov     word [last_error], ERR_FAULT
     mov     si, str_fault_msg
     call    log_error_msg
@@ -1272,6 +1297,14 @@ cmd_show_help:
     call    log_colored
     mov     si, str_help_runscript
     call    log_colored
+    mov     si, str_help_step
+    call    log_colored
+    mov     si, str_help_regs
+    call    log_colored
+    mov     si, str_help_break
+    call    log_colored
+    mov     si, str_help_trace
+    call    log_colored
     mov     si, str_help_disasm
     call    log_colored
     mov     si, str_help_raw
@@ -1661,6 +1694,7 @@ command_loadhex:
     dec     cx
     jnz     .write_loop
     pop     es
+    call    dbg_state_reset
     mov     si, str_load_ok
     call    log_partial
     mov     ax, [edit_count]
@@ -2449,6 +2483,459 @@ command_runscript:
     popa
     ret
 
+dbg_state_reset:
+    mov     byte [dbg_initialized], 0
+    mov     byte [dbg_running], 0
+    mov     word [dbg_trace_count], 0
+    mov     byte [dbg_mode], 0
+    ret
+
+dbg_ensure_init:
+    cmp     byte [dbg_initialized], 0
+    jne     .done
+    mov     word [dbg_ax], 0
+    mov     word [dbg_bx], 0
+    mov     word [dbg_cx], 0
+    mov     word [dbg_dx], 0
+    mov     word [dbg_si], 0
+    mov     word [dbg_di], 0
+    mov     word [dbg_bp], 0
+    mov     word [dbg_ds], 0
+    mov     word [dbg_es], 0
+    mov     word [dbg_cs], 0
+    mov     word [dbg_ip], SHELLCODE_BASE
+    mov     word [dbg_sp], 0x6FFC
+    mov     word [dbg_flags], 0x0002
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     word [es:0x6FFC], dbg_sentinel
+    mov     word [es:0x6FFE], STAGE2_SEG
+    pop     es
+    mov     byte [dbg_initialized], 1
+.done:
+    ret
+
+dbg_install_vectors:
+    call    fault_install
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     word [es:4], dbg_step_handler
+    mov     word [es:6], STAGE2_SEG
+    pop     es
+    mov     byte [dbg_running], 1
+    ret
+
+dbg_record_ip:
+    mov     bx, [dbg_trace_count]
+    cmp     bx, 32
+    jae     .done
+    mov     ax, bx
+    shl     ax, 1
+    mov     si, dbg_trace_buf
+    add     si, ax
+    mov     ax, [dbg_ip]
+    mov     [si], ax
+    inc     word [dbg_trace_count]
+.done:
+    ret
+
+dbg_launch:
+    cli
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     bx, [dbg_sp]
+    sub     bx, 6
+    mov     ax, [dbg_ip]
+    mov     [es:bx], ax
+    mov     ax, [dbg_cs]
+    mov     [es:bx + 2], ax
+    mov     ax, [dbg_flags]
+    or      ax, 0x0100
+    mov     [es:bx + 4], ax
+    mov     di, bx
+    sub     di, 18
+    mov     ax, [dbg_ax]
+    mov     [es:di], ax
+    mov     ax, [dbg_bx]
+    mov     [es:di + 2], ax
+    mov     ax, [dbg_cx]
+    mov     [es:di + 4], ax
+    mov     ax, [dbg_dx]
+    mov     [es:di + 6], ax
+    mov     ax, [dbg_si]
+    mov     [es:di + 8], ax
+    mov     ax, [dbg_di]
+    mov     [es:di + 10], ax
+    mov     ax, [dbg_bp]
+    mov     [es:di + 12], ax
+    mov     ax, [dbg_ds]
+    mov     [es:di + 14], ax
+    mov     ax, [dbg_es]
+    mov     [es:di + 16], ax
+    pop     es
+    mov     ax, di
+    xor     bx, bx
+    mov     ss, bx
+    mov     sp, ax
+    pop     ax
+    pop     bx
+    pop     cx
+    pop     dx
+    pop     si
+    pop     di
+    pop     bp
+    pop     ds
+    pop     es
+    iret
+
+dbg_sentinel:
+    nop
+    nop
+
+dbg_step_handler:
+    cli
+    mov     [cs:dbg_ax], ax
+    mov     [cs:dbg_bx], bx
+    mov     [cs:dbg_cx], cx
+    mov     [cs:dbg_dx], dx
+    mov     [cs:dbg_si], si
+    mov     [cs:dbg_di], di
+    mov     [cs:dbg_bp], bp
+    mov     [cs:dbg_ds], ds
+    mov     [cs:dbg_es], es
+    mov     bp, sp
+    mov     ax, [bp]
+    mov     [cs:dbg_ip], ax
+    mov     ax, [bp + 2]
+    mov     [cs:dbg_cs], ax
+    mov     ax, [bp + 4]
+    and     ax, 0xFEFF
+    mov     [cs:dbg_flags], ax
+    mov     ax, bp
+    add     ax, 6
+    mov     [cs:dbg_sp], ax
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    cmp     byte [dbg_mode], 1
+    jne     .stop
+    cmp     word [dbg_trace_left], 0
+    je      .stop_limit
+    cmp     word [dbg_cs], 0
+    jne     .stop_return
+    mov     ax, [dbg_ip]
+    cmp     ax, SHELLCODE_BASE
+    jb      .stop_return
+    cmp     ax, SHELLCODE_LIMIT
+    ja      .stop_return
+    cmp     byte [dbg_break_set], 0
+    je      .continue
+    cmp     ax, [dbg_break]
+    je      .stop_bp
+.continue:
+    call    dbg_record_ip
+    dec     word [dbg_trace_left]
+    jmp     dbg_launch
+.stop_bp:
+    mov     byte [dbg_stop_reason], 2
+    jmp     .stop
+.stop_return:
+    mov     byte [dbg_stop_reason], 3
+    jmp     .stop
+.stop_limit:
+    mov     byte [dbg_stop_reason], 1
+.stop:
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    mov     es, ax
+    xor     ax, ax
+    mov     ss, ax
+    mov     sp, [recover_sp]
+    sti
+    call    fault_uninstall
+    mov     byte [dbg_running], 0
+    call    dbg_report_stop
+    call    ui_draw_statusbar
+    jmp     shell_loop
+
+dbg_report_stop:
+    pusha
+    cmp     byte [dbg_mode], 1
+    je      .trace
+    mov     si, str_dbg_step
+    call    log_partial
+    mov     ax, [dbg_cs]
+    call    emit_hex_word
+    mov     si, str_tight_colon
+    call    log_partial
+    mov     ax, [dbg_ip]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    jmp     .done
+.trace:
+    mov     si, str_dbg_trace
+    call    log_partial
+    cmp     byte [dbg_stop_reason], 2
+    jne     .chk_ret
+    mov     si, str_dbg_reason_bp
+    jmp     .reason_out
+.chk_ret:
+    cmp     byte [dbg_stop_reason], 3
+    jne     .chk_lim
+    mov     si, str_dbg_reason_ret
+    jmp     .reason_out
+.chk_lim:
+    mov     si, str_dbg_reason_lim
+.reason_out:
+    call    log_partial
+    mov     si, str_dbg_at
+    call    log_partial
+    mov     ax, [dbg_cs]
+    call    emit_hex_word
+    mov     si, str_tight_colon
+    call    log_partial
+    mov     ax, [dbg_ip]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    xor     bp, bp
+.trace_loop:
+    cmp     bp, [dbg_trace_count]
+    jae     .done
+    mov     si, str_dbg_tr_item
+    call    log_partial
+    mov     si, dbg_trace_buf
+    mov     ax, bp
+    shl     ax, 1
+    add     si, ax
+    mov     ax, [si]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    inc     bp
+    jmp     .trace_loop
+.done:
+    popa
+    ret
+
+command_step:
+    pusha
+    cmp     byte [dbg_running], 0
+    jne     .busy
+    cmp     byte [dbg_initialized], 0
+    je      .go
+    cmp     word [dbg_cs], 0
+    jne     .reset
+    mov     ax, [dbg_ip]
+    cmp     ax, SHELLCODE_BASE
+    jb      .reset
+    cmp     ax, SHELLCODE_LIMIT
+    ja      .reset
+    jmp     .go
+.reset:
+    call    dbg_state_reset
+.go:
+    call    dbg_ensure_init
+    call    dbg_install_vectors
+    mov     byte [dbg_mode], 0
+    mov     byte [dbg_stop_reason], 0
+    call    dbg_launch
+.busy:
+    mov     si, str_dbg_busy
+    call    log_error_msg
+    popa
+    ret
+
+command_trace:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    mov     ax, 8
+    cmp     byte [si], 0
+    je      .count_ok
+    call    parse_decimal_si
+    jc      .bad
+    test    ax, ax
+    jz      .bad
+    cmp     ax, 32
+    ja      .bad
+.count_ok:
+    mov     [dbg_trace_left], ax
+    cmp     byte [dbg_running], 0
+    jne     .busy
+    cmp     byte [dbg_initialized], 0
+    je      .go
+    cmp     word [dbg_cs], 0
+    jne     .reset
+    mov     bx, [dbg_ip]
+    cmp     bx, SHELLCODE_BASE
+    jb      .reset
+    cmp     bx, SHELLCODE_LIMIT
+    ja      .reset
+    jmp     .go
+.reset:
+    call    dbg_state_reset
+.go:
+    call    dbg_ensure_init
+    call    dbg_install_vectors
+    mov     byte [dbg_mode], 1
+    mov     byte [dbg_stop_reason], 1
+    mov     word [dbg_trace_count], 0
+    call    dbg_record_ip
+    dec     word [dbg_trace_left]
+    call    dbg_launch
+.busy:
+    mov     si, str_dbg_busy
+    call    log_error_msg
+    popa
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_dbg_trace_usage
+    call    log_error_msg
+    popa
+    ret
+
+command_break:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    jne     .set
+    mov     byte [dbg_break_set], 0
+    mov     si, str_dbg_brkclear
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+    popa
+    ret
+.set:
+    call    parse_hex_word_si
+    jc      .bad
+    mov     [dbg_break], ax
+    mov     byte [dbg_break_set], 1
+    mov     si, str_dbg_brkset
+    call    log_partial
+    mov     ax, [dbg_break]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    popa
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_dbg_brkusage
+    call    log_error_msg
+    popa
+    ret
+
+command_regs:
+    pusha
+    call    dbg_ensure_init
+    mov     si, str_dbg_regs_hdr
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    mov     si, str_dbg_ax
+    call    log_partial
+    mov     ax, [dbg_ax]
+    call    emit_hex_word
+    mov     si, str_dbg_bx
+    call    log_partial
+    mov     ax, [dbg_bx]
+    call    emit_hex_word
+    mov     si, str_dbg_cx
+    call    log_partial
+    mov     ax, [dbg_cx]
+    call    emit_hex_word
+    mov     si, str_dbg_dx
+    call    log_partial
+    mov     ax, [dbg_dx]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_dbg_sp
+    call    log_partial
+    mov     ax, [dbg_sp]
+    call    emit_hex_word
+    mov     si, str_dbg_bp
+    call    log_partial
+    mov     ax, [dbg_bp]
+    call    emit_hex_word
+    mov     si, str_dbg_si
+    call    log_partial
+    mov     ax, [dbg_si]
+    call    emit_hex_word
+    mov     si, str_dbg_di
+    call    log_partial
+    mov     ax, [dbg_di]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_dbg_ds
+    call    log_partial
+    mov     ax, [dbg_ds]
+    call    emit_hex_word
+    mov     si, str_dbg_es
+    call    log_partial
+    mov     ax, [dbg_es]
+    call    emit_hex_word
+    mov     si, str_dbg_ss
+    call    log_partial
+    xor     ax, ax
+    call    emit_hex_word
+    mov     si, str_dbg_cs
+    call    log_partial
+    mov     ax, [dbg_cs]
+    call    emit_hex_word
+    mov     si, str_dbg_ip
+    call    log_partial
+    mov     ax, [dbg_ip]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_dbg_flags
+    call    log_partial
+    mov     ax, [dbg_flags]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    cmp     word [dbg_cs], 0
+    jne     .done
+    mov     ax, [dbg_ip]
+    cmp     ax, SHELLCODE_BASE
+    jb      .done
+    cmp     ax, SHELLCODE_LIMIT
+    ja      .done
+    push    es
+    mov     ax, STAGE2_SEG
+    mov     es, ax
+    mov     di, disasm_buf
+    mov     ax, [dbg_ip]
+    call    far [cs:disasm_ptr]
+    pop     es
+    test    ax, ax
+    jz      .done
+    mov     si, str_dbg_nextline
+    call    log_partial
+    mov     si, disasm_buf
+    mov     bl, LOG_SLOT_BRIGHT
+    call    log_colored
+.done:
+    popa
+    ret
+
 emit_hex_word:
     pusha
     push    ax
@@ -2932,6 +3419,28 @@ script_guard        dw 0
 script_line_len     dw 0
 script_lines        dw 0
 script_buf          times 512 db 0
+dbg_initialized     db 0
+dbg_running         db 0
+dbg_mode            db 0
+dbg_stop_reason     db 0
+dbg_break_set       db 0
+dbg_break           dw 0
+dbg_ax              dw 0
+dbg_bx              dw 0
+dbg_cx              dw 0
+dbg_dx              dw 0
+dbg_si              dw 0
+dbg_di              dw 0
+dbg_bp              dw 0
+dbg_sp              dw 0
+dbg_ds              dw 0
+dbg_es              dw 0
+dbg_cs              dw 0
+dbg_ip              dw 0
+dbg_flags           dw 0
+dbg_trace_left      dw 0
+dbg_trace_count     dw 0
+dbg_trace_buf       times 32 dw 0
 active_theme_num    db 1
 active_filter_num   db 0
 status_buf          times 80 db 0
@@ -3106,6 +3615,10 @@ str_help_cp         db "  cp <src> <dst>     Copy a FAT12 file", 0
 str_help_mkdir      db "  mkdir <dir>        Create a FAT12 directory", 0
 str_help_echo       db "  echo <text>        Print text to the log", 0
 str_help_runscript  db "  runscript <file>   Execute commands from a FAT12 file", 0
+str_help_step       db "  step               Step one shellcode instruction", 0
+str_help_regs       db "  regs               Show debugger registers", 0
+str_help_break      db "  break [hex]        Set or clear breakpoint", 0
+str_help_trace      db "  trace [n]          Step and record instructions", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_help_raw        db "  raw               Run shellcode at 0xA000", 0
 str_help_ls         db "  ls                 List FAT12 root directory", 0
@@ -3309,6 +3822,34 @@ str_script_busy     db "[ERR] Nested runscript is not allowed.", 0
 str_script_large    db "[ERR] Script file is too large.", 0
 str_script_long     db "[ERR] Script line exceeds 127 bytes.", 0
 str_script_done     db "[SCR] lines executed: ", 0
+str_dbg_step        db "[DBG] step stopped at 0x", 0
+str_dbg_trace       db "[DBG] trace stopped (", 0
+str_dbg_reason_bp   db "breakpoint", 0
+str_dbg_reason_ret  db "returned", 0
+str_dbg_reason_lim  db "limit", 0
+str_dbg_at          db ") at 0x", 0
+str_dbg_tr_item     db "  0x", 0
+str_dbg_busy        db "[ERR] Debugger is already running.", 0
+str_dbg_brkset      db "[DBG] breakpoint set at 0x", 0
+str_dbg_brkclear    db "[DBG] breakpoint cleared.", 0
+str_dbg_brkusage    db "[ERR] Use: break [hexaddr]", 0
+str_dbg_trace_usage db "[ERR] Use: trace [1-32]", 0
+str_dbg_regs_hdr    db "[DBG] registers:", 0
+str_dbg_ax          db "  AX=", 0
+str_dbg_bx          db " BX=", 0
+str_dbg_cx          db " CX=", 0
+str_dbg_dx          db " DX=", 0
+str_dbg_sp          db "  SP=", 0
+str_dbg_bp          db " BP=", 0
+str_dbg_si          db " SI=", 0
+str_dbg_di          db " DI=", 0
+str_dbg_ds          db "  DS=", 0
+str_dbg_es          db " ES=", 0
+str_dbg_ss          db " SS=", 0
+str_dbg_cs          db " CS=", 0
+str_dbg_ip          db " IP=", 0
+str_dbg_flags       db "  FLAGS=", 0
+str_dbg_nextline    db "  Next    : ", 0
 str_err_disasm      db "[ERR] Use: disasm <hexaddr> [count]", 0
 str_disasm_pfx      db "  0x", 0
 str_raw_dispatch    db "[RAW] Executing shellcode at 0xA000 via sandbox:", 0
@@ -3421,6 +3962,10 @@ cmd_cp              db "CP", 0
 cmd_mkdir           db "MKDIR", 0
 cmd_echo            db "ECHO", 0
 cmd_runscript       db "RUNSCRIPT", 0
+cmd_step            db "STEP", 0
+cmd_regs            db "REGS", 0
+cmd_break           db "BREAK", 0
+cmd_trace           db "TRACE", 0
 cmd_disasm          db "DISASM", 0
 cmd_raw             db "RAW", 0
 cmd_ls              db "LS", 0
@@ -3430,7 +3975,7 @@ cmd_save            db "SAVE", 0
 command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
                     dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
                     dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
-                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_logsave, cmd_df, cmd_rm, cmd_del, cmd_rename, cmd_cp, cmd_mkdir, cmd_echo, cmd_runscript, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
+                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_logsave, cmd_df, cmd_rm, cmd_del, cmd_rename, cmd_cp, cmd_mkdir, cmd_echo, cmd_runscript, cmd_step, cmd_regs, cmd_break, cmd_trace, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
                     dw cmd_load, cmd_save
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0

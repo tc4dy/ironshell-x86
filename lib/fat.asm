@@ -1336,6 +1336,7 @@ fat_cmd_load:
     jmp     .loop
 .loaded:
     pop     es
+    call    dbg_state_reset
     mov     si, str_fat_load_ok
     call    log_partial
     mov     ax, [fat_load_total]
