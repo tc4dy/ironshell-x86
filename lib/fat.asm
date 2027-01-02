@@ -88,6 +88,75 @@ fat_format_name:
     popa
     ret
 
+fat_cmd_rm:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    fat_parse_input_name
+    call    fat_find_entry
+    jc      .notfound
+    test    byte [fat_found_attr], 0x10
+    jnz     .isdir
+    call    fat_load_table
+    jc      .readerr
+    mov     ax, [fat_found_cluster]
+    call    fat_free_chain
+    mov     ax, [fat_found_lba]
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .readerr
+    mov     bx, [fat_found_off]
+    mov     byte [fat_buf + bx], 0xE5
+    mov     ax, [fat_found_lba]
+    mov     bx, fat_buf
+    call    fat_write_sector
+    jc      .writeerr
+    call    fat_sync_table
+    jc      .writeerr
+    mov     si, str_fat_rm_ok
+    call    log_partial
+    mov     si, fat_namebuf
+    call    fat_format_short
+    mov     si, fat_dispbuf
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.usage:
+    mov     si, str_fat_rm_usage
+    call    log_error_msg
+    popa
+    stc
+    ret
+.notfound:
+    mov     si, str_fat_not_found
+    call    log_error_msg
+    popa
+    stc
+    ret
+.isdir:
+    mov     si, str_fat_is_dir
+    call    log_error_msg
+    popa
+    stc
+    ret
+.readerr:
+    mov     si, str_fat_read_err
+    call    log_error_msg
+    popa
+    stc
+    ret
+.writeerr:
+    mov     si, str_fat_write_err
+    call    log_error_msg
+    popa
+    stc
+    ret
+
 fat_cmd_df:
     pusha
     call    fat_load_table
@@ -1525,5 +1594,7 @@ str_fat_save_ok  db "[FAT] saved ", 0
 str_fat_save_as  db " bytes as ", 0
 str_fat_df_free  db "[DF] free clusters: ", 0
 str_fat_df_kb    db "  free KB: ", 0
+str_fat_rm_usage db "[ERR] Use: rm <filename>", 0
+str_fat_rm_ok    db "[FAT] deleted ", 0
 
 %endif

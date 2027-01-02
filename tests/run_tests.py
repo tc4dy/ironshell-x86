@@ -323,6 +323,17 @@ def run_tests():
         out = machine.send("ls")
         check(out.count("TESTLOG.TXT") == 1, out)
 
+        machine.send("save victim.bin a000 4")
+        out = machine.send("rm victim.bin")
+        check("deleted VICTIM.BIN" in out, out)
+        out = machine.send("ls")
+        check("VICTIM.BIN" not in out, out)
+        out = machine.send("rm victim.bin")
+        check("File not found" in out, out)
+        machine.send("save victim2.bin a000 4")
+        out = machine.send("del victim2.bin")
+        check("deleted VICTIM2.BIN" in out, out)
+
         results.append("all serial test cases passed")
     finally:
         machine.close()
