@@ -440,10 +440,10 @@ ironshell-x86/
 ├── assets/
 │   ├── ironshell_x86_banner.svg
 │   ├── scheme.png
-│   │   ├── scheme2.2.1.svg
+│   ├── scheme.svg
+│   ├── scheme2.2.1.svg
 │   ├── update_scheme.png
 │   └── readme.txt
-├── scheme.svg
 ├── .gitignore
 ├── autosetup.sh
 ├── CHANGELOG.md
