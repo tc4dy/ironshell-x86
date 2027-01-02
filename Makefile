@@ -132,6 +132,36 @@ $(FILTER): lib/filter.asm config/memory.asm
 	fi; \
 	printf '  [OK]    %s (%d bytes, %d sector)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
 
+$(SNAP): core/snap.asm config/memory.asm
+	@printf '  [ASM]   %s\n' "$<"
+	@$(NASM) $(NASMFLAGS) -o $@ $<
+	@SIZE=$$(wc -c < $@); \
+	if [ $$SIZE -gt 8192 ]; then \
+		printf '  [ERR]   %s exceeds 8192 bytes (got %d)\n' "$@" $$SIZE; \
+		rm -f $@; exit 1; \
+	fi; \
+	printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
+
+$(ASM): core/asm.asm config/memory.asm
+	@printf '  [ASM]   %s\n' "$<"
+	@$(NASM) $(NASMFLAGS) -o $@ $<
+	@SIZE=$$(wc -c < $@); \
+	if [ $$SIZE -gt 8192 ]; then \
+		printf '  [ERR]   %s exceeds 8192 bytes (got %d)\n' "$@" $$SIZE; \
+		rm -f $@; exit 1; \
+	fi; \
+	printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
+
+$(PM32): core/pm32.asm config/memory.asm
+	@printf '  [ASM]   %s\n' "$<"
+	@$(NASM) $(NASMFLAGS) -o $@ $<
+	@SIZE=$$(wc -c < $@); \
+	if [ $$SIZE -gt 16384 ]; then \
+		printf '  [ERR]   %s exceeds 16384 bytes (got %d)\n' "$@" $$SIZE; \
+		rm -f $@; exit 1; \
+	fi; \
+	printf '  [OK]    %s (%d bytes, %d sectors)\n' "$@" $$SIZE $$(( ($$SIZE + 511) / 512 ))
+
 $(DISASM): lib/disasm.asm config/memory.asm
 	@printf '  [ASM]   %s\n' "$<"
 	@$(NASM) $(NASMFLAGS) -o $@ $<
@@ -177,7 +207,7 @@ disasm: $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM)
 	@$(NDISASM) -b 16 -o 0x20000 $(DISASM)
 
 clean:
-	@rm -f $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) $(IMAGE) build/checksums.inc
+	@rm -f $(STAGE1) $(LOADER) $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) $(PM32) $(ASM) $(SNAP) $(IMAGE) build/checksums.inc build/modtable.bin
 	@printf '  [OK]    Clean complete.\n'
 
 .PHONY: all check run run-sdl debug test disasm clean
