@@ -4202,6 +4202,21 @@ sandbox_log_entry_ptr  dw SANDBOX_ORG + 27, 0x0000
 sandbox_recover_ptr    dw SANDBOX_ORG + 30, 0x0000
 shellcode_ptr       dw SHELLCODE_BASE, 0x0000
 disasm_ptr          dw 0x0000, DISASM_SEG
+disasm_mode_ptr     dw 0x0006, DISASM_SEG
+pm32_reset_ptr      dw PM32_OFF + 0, PM32_SEG
+pm32_run_ptr        dw PM32_OFF + 3, PM32_SEG
+pm32_step_ptr       dw PM32_OFF + 6, PM32_SEG
+pm32_get_ptr        dw PM32_OFF + 9, PM32_SEG
+pm32_set_ptr        dw PM32_OFF + 12, PM32_SEG
+pm32_info_ptr       dw PM32_OFF + 15, PM32_SEG
+asm_line_ptr        dw ASM_OFF, ASM_SEG
+snap_init_ptr       dw SNAP_OFF + 0, SNAP_SEG
+snap_take_ptr       dw SNAP_OFF + 3, SNAP_SEG
+snap_undo_ptr       dw SNAP_OFF + 6, SNAP_SEG
+snap_info_ptr       dw SNAP_OFF + 9, SNAP_SEG
+snap_state          times 96 db 0
+work_mode           db 0
+pm32_ctx            times 96 db 0
 theme_set_ptr       dw THEME_ORG + 0, 0x0000
 theme_copy_ptr      dw THEME_ORG + 42, 0x0000
 filter_set_ptr      dw FILTER_ORG + 0, 0x0000
