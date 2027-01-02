@@ -3402,6 +3402,10 @@ command_step:
     ret
 
 command_trace:
+    cmp     byte [work_mode], 1
+    jne     .rm_path
+    jmp     command_trace_pm32
+.rm_path:
     pusha
     mov     si, input_buf
     call    skip_cmd_token_si
