@@ -4,43 +4,43 @@ all notable changes to ironshell-x86 are documented in this file.
 
 ---
 
-## [2.2.1] - hibrit motor ve canli kokpit
+## [2.2.1] - hybrid motor and live cockpit
 
-bu surumde 16 bit real mode kabuk ve 21 payload aynen korunurken yanina 32 bit ring 3 calisma motoru canli kokpit mini assembler ve zaman yolculugu eklendi
+in this release, while the 16 bit real mode shell and 21 payloads are preserved as-is, a 32 bit ring 3 execution engine, live cockpit, mini assembler, and time travel were added alongside them
 
-### eklenenler
+### added
 
-- mode komutu ile rm16 ve pm32 arasinda gecis yapilabiliyor
-- pm32 modunda raw step trace regs disasm asm ve poke 32 bit baglamda calisiyor
-- ring 3 shellcode icin gdt idt tss ve kimlik eslemeli sayfalama kuruluyor
-- cpuid ile pae ve nx varsa etkinlestiriliyor yoksa nx unavailable p5 legacy paging ve wx partial raporu yaziliyor
-- page fault general protection invalid opcode ve divide hatalari yakalanip 16 bit kabuga guvenli donuluyor
-- dort bolmeli canli kokpit eklendi solda canli disassembly ve editor sag ustte degisen yazmaclarin vurgulandigi panel sag altta stack hex ve log gorunumu var
-- tab ile payload listesine gecis f2 ile alt gorunum degistirme f3 ile log buyutme f7 ve f8 ile step eklendi
-- tablo tabanli tek gecisli mini assembler eklendi mov push pop xchg lea nop add sub inc dec xor and or cmp test jmp je jz jne jnz call ret int komutlarini destekliyor
-- asm komutu once gecici tampona encode ediyor hata olursa hedef bellege hic yazmiyor
-- zaman yolculugu icin 32 adimlik dongusel snapshot tamponu eklendi
-- her adimda 4 kb shellcode sayfasi ve 4 kb kullanici stack sayfasi ile yazmac durumu e820 ile dogrulanan 1 mb uzeri bellege kaydediliyor
-- her snapshot erisiminde a20 kontrol edilip gerekirse yeniden aciliyor ve unreal mode segment limitleri tazeleniyor
-- undo komutu bellek yazmaclar ve calisma modunu geri yukluyor
-- bpb tabanli modul tablosu ve 256 sektorluk reserved alan eklendi
-- loader modul tablosundan okuma yapiyor fat surucusu tum ofsetleri bpb alanlarindan hesapliyor
-- pm32 asm ve snap modulleri eklendi boyut ve checksum kontrolleri guncellendi
-- seri testler yeni mod komutlari assembler snapshot ve 32 bit hata akislari icin genisletildi
+- mode command allows switching between rm16 and pm32
+- in pm32 mode raw step trace regs disasm asm and poke work in 32 bit context
+- for ring 3 shellcode, gdt idt tss and identity-mapped paging are set up
+- with cpuid, pae and nx are enabled if present; otherwise nx unavailable p5 legacy paging and wx partial report is written
+- page fault general protection invalid opcode and divide errors are caught and safely returned to 16 bit shell
+- four-panel live cockpit added: left live disassembly and editor; upper right panel with changed registers highlighted; lower right stack hex and log view
+- tab switches to payload list, f2 changes bottom view, f3 enlarges log, f7 and f8 step
+- table-based single-pass mini assembler added; supports mov push pop xchg lea nop add sub inc dec xor and or cmp test jmp je jz jne jnz call ret int instructions
+- asm command first encodes into temporary buffer; if there is an error, writes nothing to target memory
+- 32-step circular snapshot buffer added for time travel
+- each step saves 4 kb shellcode page and 4 kb user stack page plus register state to memory above 1 mb verified with e820
+- on each snapshot access a20 is checked and re-enabled if needed, and unreal mode segment limits are refreshed
+- undo command restores memory registers and working mode
+- bpb-based module table and 256-sector reserved area added
+- loader reads from module table; fat driver calculates all offsets from bpb fields
+- pm32 asm and snap modules added; size and checksum checks updated
+- serial tests expanded for new mode commands assembler snapshot and 32 bit error flows
 
-### degisenler
+### changed
 
-- disk yerlesimi 256 reserved sektor ve yeni modul sektorlerine tasindi
-- kokpit 80x25 icinde 45 sutun sol panel ve 35 sutun sag panel kullanacak sekilde yenilendi
-- baslik cubugunda ironshell-x86 markasi one cikarildi
-- 32 bit disassembler cikitisi 32 bit yazmac adlariyla duzeltildi
-- nx raporu p5 icin dogru ifadelerle guncellendi
+- disk layout moved to 256 reserved sectors and new module sectors
+- cockpit redesigned to use 45-column left panel and 35-column right panel within 80x25
+- ironshell-x86 branding highlighted in title bar
+- 32 bit disassembler output fixed with 32 bit register names
+- nx report updated with correct statements for p5
 
-### duzeltilenler
+### fixed
 
-- 32 bit yazmac adlarinin yanlis tablo adimiyla bozuk yazdirilmasi duzeltildi
-- assembler tampon temizliginin yanlis segmenti hedeflemesi duzeltildi
-
+- 32 bit register names printed corrupted due to wrong table step fixed
+- assembler buffer cleanup targeting wrong segment fixed
+  
 ## [2.2.1] - previous
 
 ### added
