@@ -321,3 +321,111 @@ gdt_tss:
     dw      ((PM32_ORG & 0xFFFF) + tss)
     db      ((PM32_ORG >> 16) & 0xFF)
     db      0x89
+    db      0x00
+    db      ((PM32_ORG >> 24) & 0xFF)
+gdt_end:
+
+gdtr_src:
+    dw      (gdt_end - gdt_base - 1)
+    dd      (PM32_ORG + gdt_base)
+
+idtr_src:
+    dw      2047
+    dd      (PM32_ORG + idt_base)
+
+idtr_real:
+    dw      0x03FF
+    dd      0x00000000
+
+tss:
+    times 4 db 0
+    dd      0x00033F00
+    dw      0x0010
+    times 92 db 0
+    dw      104
+tss_end:
+
+idt_base:
+%assign vec 0
+%rep 32
+    dw      ((PM32_ORG & 0xFFFF) + isr_stub_%+vec)
+    dw      0x0008
+    db      0x00
+    db      0x8E
+    dw      ((PM32_ORG >> 16) & 0xFFFF)
+%assign vec vec+1
+%endrep
+    times (128 - 32) * 8 db 0
+    dw      ((PM32_ORG & 0xFFFF) + isr_stub_80)
+    dw      0x0008
+    db      0x00
+    db      0xEE
+    dw      ((PM32_ORG >> 16) & 0xFFFF)
+    times (256 - 129) * 8 db 0
+
+BITS 32
+
+pm_entry32:
+    cli
+    mov     ax, 0x0010
+    mov     ds, ax
+    mov     es, ax
+    mov     fs, ax
+    mov     gs, ax
+    mov     ss, ax
+    mov     esp, 0x00033F00
+    mov     ax, 0x0038
+    ltr     ax
+    cmp     byte [(PM32_ORG + use_pae)], 0
+    je      .legacy_pg
+    mov     eax, cr4
+    or      eax, 0x00000020
+    mov     cr4, eax
+    mov     ecx, 0xC0000080
+    xor     edx, edx
+    mov     eax, 0x00000800
+    wrmsr
+    mov     eax, 0x00030000
+    mov     cr3, eax
+    jmp     .enable_pg
+.legacy_pg:
+    mov     eax, 0x00030000
+    mov     cr3, eax
+.enable_pg:
+    mov     eax, cr0
+    or      eax, 0x80000000
+    mov     cr0, eax
+    jmp     short .pg_on
+.pg_on:
+    push    dword 0x00000023
+    mov     eax, [(PM32_ORG + ctx_esp)]
+    push    eax
+    mov     eax, [(PM32_ORG + ctx_eflags)]
+    push    eax
+    push    dword 0x0000001B
+    mov     eax, [(PM32_ORG + ctx_eip)]
+    push    eax
+    mov     ax, 0x0023
+    mov     ds, ax
+    mov     es, ax
+    mov     fs, ax
+    mov     gs, ax
+    mov     ebx, [(PM32_ORG + ctx_ebx)]
+    mov     ecx, [(PM32_ORG + ctx_ecx)]
+    mov     edx, [(PM32_ORG + ctx_edx)]
+    mov     esi, [(PM32_ORG + ctx_esi)]
+    mov     edi, [(PM32_ORG + ctx_edi)]
+    mov     ebp, [(PM32_ORG + ctx_ebp)]
+    mov     eax, [(PM32_ORG + ctx_eax)]
+    iretd
+
+%assign stvec 0
+%rep 32
+isr_stub_%+stvec:
+%if stvec = 8 || stvec = 10 || stvec = 11 || stvec = 12 || stvec = 13 || stvec = 14 || stvec = 17 || stvec = 21 || stvec = 29 || stvec = 30
+%else
+    push    dword 0
+%endif
+    push    dword stvec
+    jmp     isr_common
+%assign stvec stvec+1
