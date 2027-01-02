@@ -1552,7 +1552,7 @@ format_one_byte:
     call    out_str
     ret
 .pushf:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .pushfd
     mov     si, str_pushf
     jmp     .pushf_go
@@ -1562,7 +1562,7 @@ format_one_byte:
     call    out_str
     ret
 .popf:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .popfd
     mov     si, str_popf
     jmp     .popf_go
