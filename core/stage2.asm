@@ -5,7 +5,7 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
-command_count       equ 24
+command_count       equ 25
 
 %include "config/errors.asm"
 %include "config/policies.asm"
@@ -265,6 +265,10 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .search
 
+    mov     di, cmd_diff
+    call    strcmp_pfx
+    jz      .diff
+
     mov     di, cmd_disasm
     call    strcmp_pfx
     jz      .disasm
@@ -336,6 +340,8 @@ dispatch_cmd:
 .hash:      call command_hash
             jmp .done
 .search:    call command_search
+            jmp .done
+.diff:      call command_diff
             jmp .done
 .disasm:    call command_disasm
             jmp .done
@@ -1188,6 +1194,8 @@ cmd_show_help:
     call    log_colored
     mov     si, str_help_search
     call    log_colored
+    mov     si, str_help_diff
+    call    log_colored
     mov     si, str_help_disasm
     call    log_colored
     mov     si, str_help_raw
@@ -1810,6 +1818,118 @@ command_search:
     stc
     ret
 
+command_diff:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .bad
+    mov     [diff_a1], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .bad
+    mov     [diff_a2], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .bad
+    call    parse_decimal_si
+    jc      .bad
+    test    ax, ax
+    jz      .bad
+    mov     [diff_len], ax
+    mov     bx, [diff_a1]
+    add     ax, bx
+    jnc     .r1_ok
+    cmp     ax, 0
+    jne     .bad
+.r1_ok:
+    mov     ax, [diff_len]
+    mov     bx, [diff_a2]
+    add     ax, bx
+    jnc     .r2_ok
+    cmp     ax, 0
+    jne     .bad
+.r2_ok:
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     word [diff_idx], 0
+    mov     word [diff_count], 0
+    mov     word [diff_shown], 0
+.loop:
+    mov     ax, [diff_idx]
+    cmp     ax, [diff_len]
+    jae     .done_scan
+    mov     bx, ax
+    mov     si, [diff_a1]
+    add     si, bx
+    mov     al, [es:si]
+    mov     [diff_val1], al
+    mov     di, [diff_a2]
+    add     di, bx
+    mov     al, [es:di]
+    mov     [diff_val2], al
+    mov     al, [diff_val1]
+    cmp     al, [diff_val2]
+    je      .next
+    inc     word [diff_count]
+    cmp     word [diff_shown], 32
+    jae     .next
+    inc     word [diff_shown]
+    mov     si, str_diff_at
+    call    log_partial
+    mov     ax, [diff_a1]
+    add     ax, bx
+    call    emit_hex_word
+    mov     si, str_diff_sep
+    call    log_partial
+    mov     al, [diff_val1]
+    call    emit_hex_byte_inline
+    mov     si, str_diff_ne
+    call    log_partial
+    mov     al, [diff_val2]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+.next:
+    inc     word [diff_idx]
+    jmp     .loop
+.done_scan:
+    pop     es
+    cmp     word [diff_count], 0
+    je      .same
+    mov     si, str_diff_total
+    call    log_partial
+    mov     ax, [diff_count]
+    call    log_decimal
+    mov     si, str_diff_of
+    call    log_partial
+    mov     ax, [diff_len]
+    call    log_decimal
+    mov     si, str_diff_bytes
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    jmp     .done
+.same:
+    mov     si, str_diff_same
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+.done:
+    popa
+    clc
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_err_diff
+    call    log_error_msg
+    popa
+    stc
+    ret
+
 emit_hex_word:
     pusha
     push    ax
@@ -2237,6 +2357,14 @@ search_end          dw 0
 search_last         dw 0
 search_cur          dw 0
 search_count        dw 0
+diff_a1             dw 0
+diff_a2             dw 0
+diff_len            dw 0
+diff_idx            dw 0
+diff_count          dw 0
+diff_shown          dw 0
+diff_val1           db 0
+diff_val2           db 0
 active_theme_num    db 1
 active_filter_num   db 0
 status_buf          times 80 db 0
@@ -2377,6 +2505,7 @@ str_help_errors     db "  errors           Show last error and description", 0
 str_help_write      db "  poke fill loadhex  Edit memory", 0
 str_help_hash       db "  hash <hex> <len>   CRC16 and sum of memory", 0
 str_help_search     db "  search <hex> [s] [n] Search memory bytes", 0
+str_help_diff       db "  diff <hex> <hex> <len> Compare memory", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_help_raw        db "  raw               Run shellcode at 0xA000", 0
 str_help_ls         db "  ls                 List FAT12 root directory", 0
@@ -2559,6 +2688,14 @@ str_err_search      db "[ERR] Use: search <hexbytes> [start] [len]", 0
 str_search_hit      db "  hit at 0x", 0
 str_search_total    db "[SEARCH] total matches: ", 0
 str_search_none     db "[SEARCH] no matches found.", 0
+str_err_diff        db "[ERR] Use: diff <hexaddr1> <hexaddr2> <declen>", 0
+str_diff_at         db "  0x", 0
+str_diff_sep        db ": 0x", 0
+str_diff_ne         db " != 0x", 0
+str_diff_total      db "[DIFF] differences: ", 0
+str_diff_of         db " / ", 0
+str_diff_bytes      db " bytes", 0
+str_diff_same       db "[DIFF] regions are identical.", 0
 str_err_disasm      db "[ERR] Use: disasm <hexaddr> [count]", 0
 str_disasm_pfx      db "  0x", 0
 str_raw_dispatch    db "[RAW] Executing shellcode at 0xA000 via sandbox:", 0
@@ -2600,6 +2737,7 @@ cmd_fill            db "FILL", 0
 cmd_loadhex         db "LOADHEX", 0
 cmd_hash            db "HASH", 0
 cmd_search          db "SEARCH", 0
+cmd_diff            db "DIFF", 0
 cmd_disasm          db "DISASM", 0
 cmd_raw             db "RAW", 0
 cmd_ls              db "LS", 0
@@ -2609,7 +2747,7 @@ cmd_save            db "SAVE", 0
 command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
                     dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
                     dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
-                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
+                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
                     dw cmd_load, cmd_save
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0

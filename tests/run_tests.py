@@ -179,6 +179,13 @@ def run_tests():
         out = machine.send("search 00ff a040 4")
         check("no matches found" in out, out)
 
+        machine.send("loadhex a050 01020304")
+        machine.send("loadhex a060 0102ff04")
+        out = machine.send("diff a050 a060 4")
+        check("0xA052: 0x03 != 0xFF" in out and "differences: 1 / 4 bytes" in out, out)
+        out = machine.send("diff a050 a050 4")
+        check("regions are identical" in out, out)
+
         machine.send("loadhex a000 b83412cb")
         out = machine.send("raw")
         check("shellcode returned with retf" in out, out)
