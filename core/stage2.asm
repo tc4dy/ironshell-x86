@@ -3370,6 +3370,10 @@ dbg_report_stop:
     ret
 
 command_step:
+    cmp     byte [work_mode], 1
+    jne     .rm_path
+    jmp     command_step_pm32
+.rm_path:
     pusha
     cmp     byte [dbg_running], 0
     jne     .busy
