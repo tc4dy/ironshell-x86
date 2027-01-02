@@ -1,4 +1,4 @@
-![Logo](/assets/ironshell_x86_banner.svg)
+![Logo](/assets/ironshell_banner.svg)
 
 # ironshell-x86 – Bare-Metal 16/32-bit Shellcode Sandbox & Debugger
 
