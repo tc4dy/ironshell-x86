@@ -571,7 +571,7 @@ out_dr:
 
 out_reg_osz:
     pusha
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .r32
     call    out_reg16
     jmp     .done
@@ -722,7 +722,7 @@ out_mem:
 .no_seg:
     mov     si, str_lbracket
     call    out_str
-    cmp     byte [op67], 0
+    cmp     byte [ad32], 0
     jne     .addr32
     mov     al, [modrm]
     mov     ah, al
