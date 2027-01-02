@@ -246,3 +246,251 @@ lookup_reg:
     stc
 .done:
     pop     di
+    pop     si
+    pop     dx
+    pop     cx
+    pop     bx
+    ret
+
+parse_reg_token:
+    mov     di, tokbuf
+    xor     ax, ax
+    mov     [di], ax
+    mov     [di + 2], ax
+    mov     di, tokbuf
+    xor     cx, cx
+.loop:
+    mov     al, [si]
+    test    al, al
+    jz      .end
+    cmp     al, ' '
+    je      .end
+    cmp     al, ','
+    je      .end
+    cmp     al, '+'
+    je      .end
+    cmp     al, '-'
+    je      .end
+    cmp     al, ']'
+    je      .end
+    cmp     al, '['
+    je      .bad
+    call    to_upper_al
+    cmp     cx, 3
+    jae     .bad
+    mov     [di], al
+    inc     di
+    inc     si
+    inc     cx
+    jmp     .loop
+.end:
+    test    cx, cx
+    jz      .bad
+    call    lookup_reg
+    ret
+.bad:
+    stc
+    ret
+
+parse_number:
+    xor     eax, eax
+    xor     cx, cx
+    mov     bl, 0
+    cmp     byte [si], '-'
+    jne     .sign_done
+    mov     bl, 1
+    inc     si
+.sign_done:
+    cmp     byte [si], '0'
+    jne     .digits
+    cmp     byte [si + 1], 'x'
+    je      .hex_prefix
+    cmp     byte [si + 1], 'X'
+    je      .hex_prefix
+    jmp     .digits
+.hex_prefix:
+    add     si, 2
+    jmp     .digits
+.digits:
+    cmp     byte [si], 0
+    je      .finish
+    cmp     byte [si], ' '
+    je      .finish
+    cmp     byte [si], ','
+    je      .finish
+    cmp     byte [si], ']'
+    je      .finish
+    cmp     byte [si], '+'
+    je      .bad
+    cmp     byte [si], '-'
+    je      .bad
+    push    eax
+    call    hex_digit
+    pop     eax
+    jc      .bad
+    shl     eax, 4
+    or      eax, edx
+    inc     cx
+    cmp     cx, 8
+    ja      .bad
+    inc     si
+    jmp     .digits
+.finish:
+    test    cx, cx
+    jz      .bad
+    test    bl, bl
+    jz      .ok
+    not     eax
+    inc     eax
+.ok:
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+hex_digit:
+    mov     al, [si]
+    cmp     al, '0'
+    jb      .bad
+    cmp     al, '9'
+    jbe      .num
+    call    to_upper_al
+    cmp     al, 'A'
+    jb      .bad
+    cmp     al, 'F'
+    ja      .bad
+    sub     al, 'A'
+    add     al, 10
+    jmp     .got
+.num:
+    sub     al, '0'
+.got:
+    xor     edx, edx
+    mov     dl, al
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+clear_operand:
+    xor     ax, ax
+    mov     [di], ax
+    mov     [di + 2], ax
+    mov     [di + 4], ax
+    mov     [di + 6], ax
+    mov     [di + 8], ax
+    mov     [di + 10], ax
+    ret
+
+parse_operands:
+    mov     di, op_a
+    call    clear_operand
+    call    skip_sp
+    cmp     byte [si], 0
+    jne     .has_args
+    mov     di, op_b
+    call    clear_operand
+    clc
+    ret
+.has_args:
+    mov     di, op_a
+    call    parse_operand
+    jc      .bad
+    call    skip_sp
+    cmp     byte [si], ','
+    jne     .one
+    inc     si
+    call    skip_sp
+    mov     di, op_b
+    call    clear_operand
+    mov     di, op_b
+    call    parse_operand
+    jc      .bad
+    call    skip_sp
+    cmp     byte [si], 0
+    jne     .bad
+    clc
+    ret
+.one:
+    mov     di, op_b
+    call    clear_operand
+    cmp     byte [si], 0
+    jne     .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+parse_operand:
+    call    skip_sp
+    cmp     byte [si], '['
+    je      .mem
+    cmp     byte [si], 0
+    je      .bad
+    mov     al, [si]
+    cmp     al, '-'
+    je      .imm
+    cmp     al, '0'
+    jb      .maybe_reg
+    cmp     al, '9'
+    jbe     .imm
+.maybe_reg:
+    push    di
+    call    parse_reg_token
+    pop     di
+    jc      .bad
+    mov     byte [di + o_type], 1
+    mov     [di + o_size], al
+    mov     [di + o_reg], ah
+    clc
+    ret
+.imm:
+    call    parse_number
+    jc      .bad
+    mov     byte [di + o_type], 2
+    mov     dword [di + o_disp], eax
+    clc
+    ret
+.mem:
+    inc     si
+    call    skip_sp
+    cmp     byte [si], ']'
+    je      .bad
+    mov     al, [si]
+    cmp     al, '-'
+    je      .abs
+    cmp     al, '0'
+    jb      .base
+    cmp     al, '9'
+    jbe     .abs
+.base:
+    push    di
+    call    parse_reg_token
+    pop     di
+    jc      .bad
+    cmp     al, 16
+    je      .base_ok
+    cmp     al, 32
+    jne     .bad
+.base_ok:
+    mov     [di + o_size], al
+    mov     [di + o_base], ah
+    call    skip_sp
+    cmp     byte [si], '+'
+    je      .plus
+    cmp     byte [si], '-'
+    je      .minus
+    jmp     .close
+.plus:
+    inc     si
+    push    di
+    call    parse_number
+    pop     di
+    jc      .bad
+    mov     byte [di + o_hasd], 1
+    mov     dword [di + o_disp], eax
+    jmp     .close
+.minus:
