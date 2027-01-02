@@ -1750,7 +1750,7 @@ fat_alloc_cluster:
     jae     .loop
     mov     dx, 2
 .loop:
-    cmp     dx, FAT_TOTAL_SECTORS - FAT_DATA_LBA + 2
+    cmp     dx, [fat_max_cluster]
     jae     .full
     mov     ax, dx
     call    fat_table_get
