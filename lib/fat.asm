@@ -88,6 +88,109 @@ fat_format_name:
     popa
     ret
 
+fat_cmd_rename:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    fat_parse_input_name
+    call    fat_find_entry
+    jc      .notfound
+    test    byte [fat_found_attr], 0x10
+    jnz     .isdir
+    mov     ax, [fat_found_lba]
+    mov     [fat_ren_lba], ax
+    mov     ax, [fat_found_off]
+    mov     [fat_ren_off], ax
+.skip_old:
+    cmp     byte [si], 0
+    je      .usage
+    cmp     byte [si], ' '
+    je      .old_done
+    inc     si
+    jmp     .skip_old
+.old_done:
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .usage
+    call    fat_parse_input_name
+    call    fat_find_entry
+    jc      .target_free
+    mov     ax, [fat_found_lba]
+    cmp     ax, [fat_ren_lba]
+    jne     .exists
+    mov     ax, [fat_found_off]
+    cmp     ax, [fat_ren_off]
+    jne     .exists
+.target_free:
+    mov     ax, [fat_ren_lba]
+    mov     bx, fat_buf
+    call    fat_read_sector
+    jc      .readerr
+    mov     di, fat_buf
+    add     di, [fat_ren_off]
+    mov     si, fat_namebuf
+    mov     cx, 11
+.copy_name:
+    mov     al, [si]
+    mov     [di], al
+    inc     si
+    inc     di
+    dec     cx
+    jnz     .copy_name
+    mov     ax, [fat_ren_lba]
+    mov     bx, fat_buf
+    call    fat_write_sector
+    jc      .writeerr
+    mov     si, str_fat_rename_ok
+    call    log_partial
+    mov     si, fat_namebuf
+    call    fat_format_short
+    mov     si, fat_dispbuf
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.usage:
+    mov     si, str_fat_rename_usage
+    call    log_error_msg
+    popa
+    stc
+    ret
+.notfound:
+    mov     si, str_fat_not_found
+    call    log_error_msg
+    popa
+    stc
+    ret
+.isdir:
+    mov     si, str_fat_is_dir
+    call    log_error_msg
+    popa
+    stc
+    ret
+.exists:
+    mov     si, str_fat_exists
+    call    log_error_msg
+    popa
+    stc
+    ret
+.readerr:
+    mov     si, str_fat_read_err
+    call    log_error_msg
+    popa
+    stc
+    ret
+.writeerr:
+    mov     si, str_fat_write_err
+    call    log_error_msg
+    popa
+    stc
+    ret
+
 fat_cmd_rm:
     pusha
     mov     si, input_buf
@@ -1546,6 +1649,8 @@ fat_close_existing dw 0
 fat_close_old    dw 0
 fat_df_free      dw 0
 fat_df_scan      dw 0
+fat_ren_lba      dw 0
+fat_ren_off      dw 0
 fat_st_buf       times 512 db 0
 fat_remain       dw 0
 fat_cluster      dw 0
@@ -1596,5 +1701,7 @@ str_fat_df_free  db "[DF] free clusters: ", 0
 str_fat_df_kb    db "  free KB: ", 0
 str_fat_rm_usage db "[ERR] Use: rm <filename>", 0
 str_fat_rm_ok    db "[FAT] deleted ", 0
+str_fat_rename_usage db "[ERR] Use: rename <old> <new>", 0
+str_fat_rename_ok db "[FAT] renamed to ", 0
 
 %endif

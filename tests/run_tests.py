@@ -334,6 +334,18 @@ def run_tests():
         out = machine.send("del victim2.bin")
         check("deleted VICTIM2.BIN" in out, out)
 
+        machine.send("save old.bin a000 4")
+        out = machine.send("rename old.bin new.bin")
+        check("renamed to NEW.BIN" in out, out)
+        out = machine.send("ls")
+        check("NEW.BIN" in out and "OLD.BIN" not in out, out)
+        out = machine.send("load new.bin")
+        check("loaded 4 bytes from NEW.BIN" in out, out)
+        out = machine.send("rename new.bin hello.txt")
+        check("File already exists" in out, out)
+        out = machine.send("rename missing.bin x.bin")
+        check("File not found" in out, out)
+
         results.append("all serial test cases passed")
     finally:
         machine.close()
