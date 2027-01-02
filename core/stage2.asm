@@ -5,7 +5,7 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
-command_count       equ 39
+command_count       equ 41
 
 %include "config/errors.asm"
 %include "config/policies.asm"
