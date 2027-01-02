@@ -316,7 +316,7 @@ parse_modrm:
     and     ah, 0xC0
     mov     cl, al
     and     cl, 0x07
-    cmp     byte [op67], 0
+    cmp     byte [ad32], 0
     jne     .addr32
     cmp     ah, 0xC0
     je      .done
@@ -522,7 +522,7 @@ out_reg32:
     mov     bl, al
     xor     bh, bh
     mov     ax, bx
-    mov     bx, 3
+    mov     bx, 4
     mul     bx
     mov     si, reg32_names
     add     si, ax
