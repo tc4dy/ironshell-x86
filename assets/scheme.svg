@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 960" width="1440" height="960">
+  <defs>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="chalk" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="11" result="grain"/>
+      <feColorMatrix in="grain" type="saturate" values="0" result="gray"/>
+      <feComponentTransfer in="gray" result="soft">
+        <feFuncA type="linear" slope="0.08"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="soft" mode="screen"/>
+    </filter>
+    <marker id="chalkArrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="11" markerHeight="11" orient="auto">
+      <path d="M2,1 L11,6 L3,11" fill="none" stroke="#b9f3c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="redArrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="11" markerHeight="11" orient="auto">
+      <path d="M2,1 L11,6 L3,11" fill="none" stroke="#f3c98b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="limeArrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="11" markerHeight="11" orient="auto">
+      <path d="M2,1 L11,6 L3,11" fill="none" stroke="#d7f78a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .hand { font-family: "Comic Sans MS", "Segoe Print", "Bradley Hand", "Chalkboard SE", cursive; }
+      .mono { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; }
+      .title { fill:#e9f7dc; font-family:"Comic Sans MS","Segoe Print","Chalkboard SE",cursive; font-size:34px; font-weight:700; letter-spacing:0.5px; }
+      .sub { fill:#a9d6b3; font-family:"Comic Sans MS","Segoe Print","Chalkboard SE",cursive; font-size:14px; }
+      .head { fill:#d7f78a; font-family:"Comic Sans MS","Segoe Print","Chalkboard SE",cursive; font-size:17px; font-weight:700; }
+      .txt { fill:#e3f4de; font-family:"Comic Sans MS","Segoe Print","Chalkboard SE",cursive; font-size:13px; }
+      .small { fill:#b7dfbd; font-family:"Comic Sans MS","Segoe Print","Chalkboard SE",cursive; font-size:11.5px; }
+      .code { fill:#d9f5df; font-family:ui-monospace,"DejaVu Sans Mono",Consolas,monospace; font-size:11.5px; }
+      .box { fill:#143827; stroke:#9be7a8; stroke-width:2; stroke-linejoin:round; }
+      .box2 { fill:#1a4430; stroke:#c4f0b6; stroke-width:2; stroke-linejoin:round; }
+      .boxlime { fill:#244a25; stroke:#d7f78a; stroke-width:2; stroke-linejoin:round; }
+      .note { fill:#e8f0c4; stroke:#6e8f4e; stroke-width:1.5; stroke-linejoin:round; }
+      .noteText { fill:#23361f; font-family:"Comic Sans MS","Segoe Print","Chalkboard SE",cursive; font-size:12px; }
+      .arrow { fill:none; stroke:#b9f3c4; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; marker-end:url(#chalkArrow); }
+      .arrowRed { fill:none; stroke:#f3c98b; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:7 5; marker-end:url(#redArrow); }
+      .arrowLime { fill:none; stroke:#d7f78a; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; marker-end:url(#limeArrow); }
+      .divider { fill:none; stroke:#2c5e40; stroke-width:1.5; stroke-dasharray:4 6; }
+      .panel { fill:none; stroke:#7cc98e; stroke-width:2; stroke-linejoin:round; stroke-dasharray:14 4 3 4; }
+    </style>
+  </defs>
+
+  <rect width="1440" height="960" fill="#0d2418"/>
+  <g filter="url(#chalk)" opacity="0.28">
+    <path d="M0 70 H1440 M0 140 H1440 M0 210 H1440 M0 280 H1440 M0 350 H1440 M0 420 H1440 M0 490 H1440 M0 560 H1440 M0 630 H1440 M0 700 H1440 M0 770 H1440 M0 840 H1440 M0 910 H1440" stroke="#2f6142" stroke-width="1"/>
+    <path d="M90 0 V960 M180 0 V960 M270 0 V960 M360 0 V960 M450 0 V960 M540 0 V960 M630 0 V960 M720 0 V960 M810 0 V960 M900 0 V960 M990 0 V960 M1080 0 V960 M1170 0 V960 M1260 0 V960 M1350 0 V960" stroke="#2f6142" stroke-width="1"/>
+  </g>
+
+  <g filter="url(#rough)">
+    <path d="M22 20 C300 15 1100 23 1418 18 L1421 941 C1150 946 340 938 21 942 Z" fill="none" stroke="#4f8a60" stroke-width="3"/>
+    <path d="M30 29 C340 25 1110 31 1410 27 L1412 931 C1080 936 340 930 29 934 Z" fill="none" stroke="#2c5e40" stroke-width="1.5"/>
+  </g>
+
+  <text x="52" y="67" class="title">ironshell-x86</text>
+  <path d="M52 78 Q220 72 370 79 Q390 80 398 74" fill="none" stroke="#9be7a8" stroke-width="2.2" filter="url(#rough)"/>
+  <text x="56" y="101" class="sub">bare metal shellcode sandbox and debugger - 16 bit shell, 32 bit protected mode guest</text>
+  <path d="M1040 42 Q1120 30 1210 41 Q1300 48 1390 39" fill="none" stroke="#6fd08c" stroke-width="1.5" filter="url(#rough)"/>
+  <text x="1060" y="65" class="small">version 2.2.1  /  qemu i386 4m</text>
+
+  <g filter="url(#rough)">
+    <path d="M44 126 C150 121 310 126 404 127 C408 190 404 250 401 292 C280 297 150 292 45 290 C41 230 47 180 44 126 Z" class="panel"/>
+    <path d="M460 126 C640 122 820 128 1004 126 C1010 210 1005 300 1003 350 C860 354 600 350 462 348 C458 270 464 190 460 126 Z" class="panel"/>
+    <path d="M1030 124 C1160 120 1300 125 1396 127 C1400 260 1396 400 1393 480 C1280 485 1150 480 1030 478 C1026 350 1034 230 1030 124 Z" class="panel"/>
+    <path d="M44 360 C180 356 310 362 400 360 C405 520 400 660 398 710 C280 714 150 710 46 708 C42 580 48 450 44 360 Z" class="panel"/>
+    <path d="M460 386 C650 382 850 388 1010 386 C1014 560 1008 730 1005 830 C820 835 600 829 462 827 C458 670 464 500 460 386 Z" class="panel"/>
+    <path d="M1040 510 C1160 506 1300 512 1394 511 C1398 640 1394 760 1391 858 C1260 862 1140 858 1041 856 C1037 740 1044 620 1040 510 Z" class="panel"/>
+  </g>
+
+  <text x="62" y="153" class="head">boot chain</text>
+  <g filter="url(#rough)">
+    <rect x="66" y="168" width="136" height="76" rx="8" class="box" transform="rotate(-1.2 134 206)"/>
+    <rect x="230" y="166" width="146" height="78" rx="8" class="box2" transform="rotate(0.8 303 205)"/>
+    <rect x="78" y="258" width="136" height="38" rx="8" class="boxlime" transform="rotate(0.5 146 277)"/>
+  </g>
+  <text x="82" y="198" class="txt">stage 1</text>
+  <text x="82" y="216" class="code">0x7c00  lba read</text>
+  <text x="82" y="232" class="small">mbr + bpb</text>
+  <text x="246" y="196" class="txt">loader</text>
+  <text x="246" y="214" class="code">lba 1..4</text>
+  <text x="246" y="230" class="small">module table check</text>
+  <text x="92" y="281" class="code">modtable @ sector 5</text>
+  <path d="M204 202 C213 198 220 202 228 203" class="arrow"/>
+  <path d="M300 246 C292 252 240 254 170 256" class="arrow"/>
+  <text x="212" y="286" class="small">checksum ok</text>
+
+  <text x="476" y="153" class="head">mode pm32 - ring 3 run</text>
+  <g filter="url(#rough)">
+    <rect x="482" y="170" width="150" height="70" rx="8" class="box" transform="rotate(-0.7 557 205)"/>
+    <rect x="660" y="168" width="140" height="72" rx="8" class="box2" transform="rotate(0.9 730 204)"/>
+    <rect x="826" y="170" width="154" height="70" rx="8" class="box" transform="rotate(-0.6 903 205)"/>
+    <rect x="490" y="266" width="212" height="68" rx="9" class="boxlime" transform="rotate(0.5 596 300)"/>
+    <rect x="730" y="264" width="244" height="72" rx="9" class="box2" transform="rotate(-0.5 852 300)"/>
+  </g>
+  <text x="494" y="196" class="txt">gdt + idt + tss</text>
+  <text x="494" y="214" class="code">selector 08/10/1b/23</text>
+  <text x="494" y="230" class="small">tss ring0 stack</text>
+  <text x="672" y="195" class="txt">paging</text>
+  <text x="672" y="213" class="code">identity first 4m</text>
+  <text x="672" y="230" class="small">user pages 4/a/6</text>
+  <text x="838" y="195" class="txt">nx check</text>
+  <text x="838" y="213" class="code">cpuid 80000001</text>
+  <text x="838" y="230" class="small">p5 falls back legacy</text>
+  <text x="506" y="294" class="txt">ring 3 shellcode</text>
+  <text x="506" y="312" class="code">0xa000 code / 0x6000 stack</text>
+  <text x="506" y="326" class="small">int 0x80 = clean exit</text>
+  <text x="746" y="292" class="txt">fault catcher</text>
+  <text x="746" y="310" class="code">#pf cr2  #gp  #ud  #de</text>
+  <text x="746" y="326" class="small">save state, unwind to real mode</text>
+  <path d="M634 204 C644 199 650 202 658 203" class="arrow"/>
+  <path d="M802 204 C812 201 817 203 824 204" class="arrow"/>
+  <path d="M600 242 C618 252 650 258 676 267" class="arrow"/>
+  <path d="M724 300 C728 298 728 298 732 298" class="arrow"/>
+  <path d="M980 300 C1018 308 1044 330 1064 372" class="arrowRed"/>
+  <text x="1012" y="366" class="small" fill="#f3c98b">back to 16 bit shell</text>
+
+  <text x="1048" y="154" class="head">disk map (bpb driven)</text>
+  <g filter="url(#rough)">
+    <rect x="1048" y="172" width="326" height="44" rx="7" fill="#163f2b" stroke="#8fdca2" stroke-width="2"/>
+    <rect x="1048" y="222" width="148" height="58" rx="7" class="box" transform="rotate(-0.4 1122 251)"/>
+    <rect x="1210" y="220" width="168" height="60" rx="7" class="box2" transform="rotate(0.6 1294 250)"/>
+    <rect x="1048" y="296" width="326" height="52" rx="7" class="boxlime" transform="rotate(0.3 1211 322)"/>
+    <rect x="1048" y="364" width="326" height="86" rx="7" class="box" transform="rotate(-0.3 1211 407)"/>
+  </g>
+  <text x="1062" y="198" class="code">reserved 0..255 (stage1 loader modtable modules)</text>
+  <text x="1062" y="248" class="txt">fat12</text>
+  <text x="1062" y="266" class="code">256..273  fat1 + fat2</text>
+  <text x="1062" y="281" class="small">geometry read from bpb</text>
+  <text x="1224" y="248" class="txt">root + data</text>
+  <text x="1224" y="266" class="code">274..287 root</text>
+  <text x="1224" y="281" class="small">288..2879 clusters</text>
+  <text x="1066" y="322" class="code">pm32 178  asm 210  snap 226  disasm 154</text>
+  <text x="1062" y="392" class="small">loader never hardcodes fat or root offsets</text>
+  <text x="1062" y="412" class="small">every module entry has load seg/off lba count sum</text>
+  <text x="1062" y="432" class="small">stage2 sits at 0x10000 and stays under 64 kb</text>
+
+  <text x="62" y="390" class="head">memory map</text>
+  <text x="62" y="416" class="code">0x00000  ivt + bda</text>
+  <text x="62" y="436" class="code">0x07c00  stage1</text>
+  <text x="62" y="456" class="code">0x07e00  loader</text>
+  <text x="62" y="476" class="code">0x09000  sandbox</text>
+  <text x="62" y="496" class="code">0x0a000  shellcode page</text>
+  <text x="62" y="516" class="code">0x0b000  theme / 0x0c000 filter</text>
+  <text x="62" y="536" class="code">0x10000  stage2 64k</text>
+  <text x="62" y="556" class="code">0x20000  disasm</text>
+  <text x="62" y="576" class="code">0x24000  pm32 engine</text>
+  <text x="62" y="596" class="code">0x28000  mini assembler</text>
+  <text x="62" y="616" class="code">0x2c000  snap engine</text>
+  <text x="62" y="636" class="code">0x30000  paging tables + tss stack</text>
+  <path d="M62 650 C140 644 230 654 382 647" class="divider"/>
+  <text x="62" y="670" class="small">all low memory stays in the first 640k</text>
+  <text x="62" y="690" class="small">user stack page 0x6000 shared with snapshots</text>
+
+  <text x="478" y="416" class="head">80x25 cockpit</text>
+  <g filter="url(#rough)">
+    <rect x="480" y="430" width="238" height="228" rx="6" fill="#123524" stroke="#a9e8b5" stroke-width="2.4" transform="rotate(-0.4 599 544)"/>
+    <path d="M484 456 H714 M484 592 H714" stroke="#6fb883" stroke-width="2" stroke-dasharray="8 4"/>
+    <path d="M598 432 V656" stroke="#6fb883" stroke-width="2"/>
+    <rect x="492" y="470" width="38" height="16" rx="3" fill="#d7f78a" opacity="0.85"/>
+  </g>
+  <text x="492" y="450" class="code">left 45 col: disasm / editor</text>
+  <text x="606" y="448" class="code">regs / flags</text>
+  <text x="606" y="470" class="small">changed shown in</text>
+  <text x="606" y="484" class="small">bright lime</text>
+  <text x="492" y="606" class="code">right lower focus</text>
+  <text x="492" y="622" class="small">f2: stack / hex / log</text>
+  <text x="492" y="638" class="small">f3: zoom log</text>
+  <text x="492" y="652" class="small">tab: payload list</text>
+  <circle cx="512" cy="478" r="8" fill="none" stroke="#f3c98b" stroke-width="2"/>
+  <path d="M512 470 V478 L518 482" stroke="#f3c98b" stroke-width="2" fill="none"/>
+  <text x="532" y="482" class="small">cursor at 0xa000</text>
+  <path d="M732 500 Q756 512 750 546 Q746 570 728 584" class="arrow"/>
+  <text x="748" y="540" class="small">f7/f8 step</text>
+  <text x="742" y="556" class="small">pgup/pgdn</text>
+
+  <g filter="url(#rough)">
+    <path d="M718 606 L862 602 L858 660 L714 658 Z" class="note"/>
+  </g>
+  <text x="728" y="626" class="noteText">brand: ironshell-x86</text>
+  <text x="728" y="642" class="noteText">serial prompt intact</text>
+  <text x="728" y="654" class="noteText">21 payloads stay rm16</text>
+
+  <text x="478" y="706" class="head">time travel snapshots</text>
+  <g filter="url(#rough)">
+    <path d="M500 758 C560 744 640 772 700 756 C760 744 830 768 920 754" fill="none" stroke="#d7f78a" stroke-width="2.2" stroke-linecap="round" marker-end="url(#limeArrow)"/>
+    <circle cx="510" cy="756" r="10" fill="#0d2418" stroke="#d7f78a" stroke-width="2"/>
+    <circle cx="604" cy="758" r="10" fill="#0d2418" stroke="#d7f78a" stroke-width="2"/>
+    <circle cx="698" cy="756" r="10" fill="#0d2418" stroke="#d7f78a" stroke-width="2"/>
+    <circle cx="792" cy="757" r="10" fill="#0d2418" stroke="#d7f78a" stroke-width="2"/>
+    <circle cx="886" cy="754" r="10" fill="#0d2418" stroke="#d7f78a" stroke-width="2"/>
+    <rect x="486" y="798" width="460" height="90" rx="8" class="box2" transform="rotate(-0.2 716 843)"/>
+  </g>
+  <text x="490" y="730" class="code">before each step: 96b state + 4k code + 4k stack</text>
+  <text x="500" y="784" class="small">step 1</text>
+  <text x="780" y="784" class="small">step n</text>
+  <text x="870" y="784" class="small">fault</text>
+  <text x="504" y="820" class="small">ring = 32 entries, 256 kb, placed above 1 mb via e820</text>
+  <text x="504" y="840" class="small">a20 checked and re-enabled on every snapshot access</text>
+  <text x="504" y="860" class="small">unreal mode flat copy - conventional memory untouched</text>
+  <text x="504" y="878" class="small">undo restores memory + registers + mode</text>
+
+  <text x="1054" y="536" class="head">mini assembler</text>
+  <text x="1054" y="562" class="code">asm a000 mov eax, 0x1234</text>
+  <text x="1054" y="582" class="small">one pass table based encoder</text>
+  <text x="1054" y="600" class="small">numeric hex/immediate targets only</text>
+  <text x="1054" y="618" class="small">encode to buffer first, write only if ok</text>
+  <text x="1054" y="636" class="small">mov push pop xchg lea nop add sub</text>
+  <text x="1054" y="654" class="small">inc dec xor and or cmp test jmp jcc</text>
+  <text x="1054" y="672" class="small">call ret int - no symbolic labels yet</text>
+  <path d="M1054 688 C1150 680 1220 692 1304 684" class="divider"/>
+
+  <text x="1054" y="714" class="head">tests i ran</text>
+  <text x="1054" y="738" class="code">make test</text>
+  <text x="1054" y="758" class="small">serial boot + shell + fat12 + payloads</text>
+  <text x="1054" y="776" class="small">pm32 raw / step / trace / fault / undo</text>
+  <text x="1054" y="794" class="small">assembler encode and atomic error path</text>
+  <text x="1054" y="812" class="small">nx report on p5 and pae nx path on max</text>
+  <path d="M1054 664 C1180 652 1290 658 1362 676" class="arrowLime"/>
+  <text x="1214" y="704" class="small">mode rm16 | pm32</text>
+  <text x="1244" y="720" class="small">raw step trace regs</text>
+  <text x="1244" y="736" class="small">disasm asm poke undo</text>
+
+  <text x="52" y="934" class="sub">sketch notes - ironshell-x86 2.2.1 - 16 bit skeleton, 32 bit guest sandbox, extended memory history ring, hand drawn cockpit</text>
+</svg>
