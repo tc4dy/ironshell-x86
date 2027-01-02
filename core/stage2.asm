@@ -50,6 +50,10 @@ stage2_main:
     cli
     hlt
 
+fat_boot_fail:
+    cli
+    hlt
+
 theme_init_defaults:
     mov     byte [th_normal],   COL_DEFAULT
     mov     byte [th_bright],   COL_BRIGHT
