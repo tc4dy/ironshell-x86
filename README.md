@@ -17,27 +17,31 @@
 
 - [+] **2-Stage Bootloader** — Stage 1 MBR loads the loader via LBA Extended Read (`AH=42h`) with a 3-attempt retry mechanism. Stage 2 loads the core engine, sandbox, theme, filter and disassembler modules from disk and verifies their checksums before jumping.
 - [+] **Modular Directory Structure** — Code is strictly separated into `boot/`, `config/`, `core/`, `lib/`, and `ui/` for maintainability and isolated testing.
-- [+] **TUI Shell** — Full interactive terminal UI with a dual-panel VGA layout, command history (↑↓), page scroll (PgUp/PgDn), and a live execution log.
+- [+] **Hybrid 4-Panel Cockpit** — 80×25 VGA focused layout with a 45-column live disassembly/editor pane, a 35-column register/flag pane with changed-value highlighting, and a lower focused view for live stack, hex dump or execution log. Tab toggles the payload list, F2 cycles stack/hex/log, F3 zooms the log, F7/F8 step and PgUp/PgDn scroll. Command history and the serial test prompt are preserved.
+- [+] **Hybrid 16/32-bit Engine** — `mode rm16|pm32` switches analysis and shellcode execution context. The `pm32` path builds GDT/IDT/TSS, enters ring 3 with identity paging for the first 4 MiB, traps #PF/#GP/#UD/#DE and returns cleanly to the 16-bit shell with a full fault report. Hardware NX/PAE is detected at runtime; P5 falls back to legacy paging and reports `NX: unavailable (P5, legacy paging)` with `W^X: partial (page RW/US only)`.
 - [+] **21 Injectable Payloads** — MSGBOX, MEMWALK, PORTPROBE, STACKSMASH, NXPROBE, CPUINFO, IVTDUMP, MEMMAP, CMOS, PCI, ATA, A20, SMBIOS, ACPI, PIC/PIT, KEYBOARD, SPEAKER, VGA, SERIAL, RANDOM, PAGING.
-- [+] **16-bit Disassembler** — Standalone module at `0x20000` with the `disasm <hex> [count]` shell command.
+- [+] **Mode-Aware Disassembler** — Standalone module at `0x20000` decodes 16-bit real-mode and 32-bit protected-mode instructions from `disasm <hex> [count]` and the live editor pane.
+- [+] **Built-in Mini Assembler** — Single-pass table-driven x86-16/x86-32 encoder for core shellcode instructions (MOV, PUSH, POP, XCHG, LEA, NOP, ADD, SUB, INC, DEC, XOR, AND, OR, CMP, TEST, JMP, JE/JZ, JNE/JNZ, CALL, RET, INT) with numeric hex/immediate targets. `asm <addr> <instruction>` encodes to a temporary buffer and writes only on success.
+- [+] **Time-Travel Undo** — Before each step or trace instruction an 8 KiB snapshot (4 KiB shellcode page at `0xA000` plus 4 KiB user stack page at `0x6000`) and register state are stored in an E820-verified extended-memory ring buffer above 1 MiB. 32 entries wrap automatically, A20 is checked and restored on every access and `undo` restores memory, registers and execution mode even after a page fault or general protection fault.
 - [+] **FAT12 Filesystem** — The disk image is a FAT12 volume with `ls`, `cat`, `load`, `save`, `rm`, `del`, `rename`, `cp`, `df`, `mkdir` and subdirectory path support.
 - [+] **Analysis Tools** — Memory write commands (`poke`, `fill`, `loadhex`), memory inspection (`hash`, `search`, `diff`), raw shellcode execution (`raw`) and a serial integration test suite (`make test`).
 - [+] **Script Runner** — `runscript <file>` executes FAT12 text scripts line by line; `echo` prints text for scripts and diagnostics.
-- [+] **Interactive Debugger** — `step`, `regs`, `break` and `trace` single-step shellcode at `0xA000` using the trap flag and disassembler.
+- [+] **Interactive Debugger** — `step`, `regs`, `break` and `trace` single-step shellcode at `0xA000` using the trap flag and disassembler in both real mode and 32-bit ring 3 context.
 - [+] **Log Tools** — `grep` searches the execution log, `logsave` writes it to FAT12 and eight filter categories are available.
-- [+] **Sandbox v2.2.0** — 4 enforcement policies, instruction aware opcode scanning up to 512 bytes, CPU exception recovery, protected IVT snapshot and restore, and register integrity checks (SS, DS, ES, SP).
+- [+] **Sandbox v2.2.1** — 4 enforcement policies, instruction aware opcode scanning up to 512 bytes, CPU exception recovery, protected IVT snapshot and restore, and register integrity checks (SS, DS, ES, SP).
 - [+] **Theme Engine** — 5 color themes (COLOR, MONO, HACKER, RETRO, STEALTH) loaded as a standalone module at `0xB000`, accessed via a stable API jump table.
 - [+] **Log Filter System** — 8 filter modes (ALL, INFO, WARN, ERROR, SUCCESS, ACCENT, NORMAL, BRIGHT) loaded as a standalone module at `0xC000`.
 - [+] **Hardware Analysis** — CPUID vendor/brand/feature detection, A20 gate test, E820 memory map, conventional memory sizing.
 - [+] **Serial Debugging** — Integrated COM1 input and output for headless debugging via QEMU's `-serial stdio` flag. The shell accepts commands from COM1.
 - [+] **Error Tracking** — Typed error codes with descriptions, accessible via the `errors` command.
-- [+] **Clean Build System** — NASM + QEMU Makefile with GDB debug stub, ndisasm disassembly, checksum manifest generation and hard binary size validation for all modules.
+- [+] **BPB-Driven Modular Disk Layout** — Reserved sector count is 256 and a BPB-based module table at sector 5 lets the loader read modules from fixed table entries with 16-bit checksum verification. `lib/fat.asm` computes FAT, root and data offsets dynamically from the boot sector BPB.
+- [+] **Clean Build System** — NASM + QEMU Makefile with GDB debug stub, ndisasm disassembly, generated module table, checksum verification and hard binary size validation for all modules including `pm32`, `asm` and `snap`.
 
 ---
 
 ## Schematic of the Working and Execution Logic
 
-![Scheme](/assets/scheme2.2.0.svg)
+![Scheme](/scheme.svg)
 
 ---
 
