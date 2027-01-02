@@ -1733,7 +1733,7 @@ format_one_byte:
     call    out_str
     ret
 .lodsw:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .lodsd
     mov     si, str_lodsw
     jmp     .lods_go
@@ -1812,7 +1812,7 @@ format_one_byte:
     cmp     al, 0xCE
     je      .into
     mov     si, str_iret
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     je      .iret_go
     mov     si, str_iretd
 .iret_go:
@@ -2065,7 +2065,7 @@ format_one_byte:
     ret
 .jcxz:
     mov     si, str_jcxz
-    cmp     byte [op67], 0
+    cmp     byte [ad32], 0
     je      .jcxz_go
     mov     si, str_jecxz
 .jcxz_go:
