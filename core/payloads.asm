@@ -43,6 +43,8 @@ payload_dispatch:
     je      payload_vga
     cmp     ax, 18
     je      payload_serial
+    cmp     ax, 19
+    je      payload_random
     stc
     ret
 
@@ -1846,6 +1848,102 @@ payload_serial:
     ret
 .fail:
     mov     si, str_ser_fail
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+    popa
+    clc
+    ret
+
+payload_random:
+    pusha
+    mov     si, str_rnd_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    mov     byte [rnd_tsc_ok], 0
+    xor     eax, eax
+    cpuid
+    test    eax, eax
+    jz      .no_cpuid
+    mov     eax, 1
+    cpuid
+    test    edx, 0x10
+    jz      .no_cpuid
+    mov     byte [rnd_tsc_ok], 1
+.no_cpuid:
+    mov     word [rnd_idx], 0
+.sample_loop:
+    mov     dx, 0x43
+    mov     al, 0x00
+    out     dx, al
+    mov     dx, 0x40
+    in      al, dx
+    mov     bl, al
+    in      al, dx
+    mov     bh, al
+    mov     al, 0x00
+    call    cmos_read
+    xor     ah, ah
+    xor     bx, ax
+    cmp     byte [rnd_tsc_ok], 0
+    je      .no_tsc
+    rdtsc
+    xor     eax, edx
+    xor     ax, bx
+    jmp     .store
+.no_tsc:
+    mov     ax, bx
+.store:
+    mov     bx, [rnd_idx]
+    shl     bx, 1
+    mov     [rnd_samples + bx], ax
+    inc     word [rnd_idx]
+    cmp     word [rnd_idx], 8
+    jb      .sample_loop
+    mov     ax, [rnd_samples]
+    mov     word [rnd_varied], 0
+    mov     cx, 1
+.cmp_loop:
+    mov     bx, cx
+    shl     bx, 1
+    cmp     [rnd_samples + bx], ax
+    jne     .varied
+    inc     cx
+    cmp     cx, 8
+    jb      .cmp_loop
+    jmp     .print
+.varied:
+    mov     word [rnd_varied], 1
+.print:
+    mov     si, str_rnd_tsc
+    call    log_partial
+    cmp     byte [rnd_tsc_ok], 0
+    je      .tsc_off
+    mov     si, str_rnd_yes
+    jmp     .tsc_out
+.tsc_off:
+    mov     si, str_rnd_no
+.tsc_out:
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_rnd_sample
+    call    log_partial
+    mov     ax, [rnd_samples]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_rnd_ent
+    call    log_partial
+    cmp     word [rnd_varied], 0
+    je      .stuck
+    mov     si, str_rnd_pass
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.stuck:
+    mov     si, str_rnd_stuck
     mov     bl, LOG_SLOT_WARN
     call    log_colored
     popa

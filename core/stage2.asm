@@ -2858,7 +2858,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 18], 0x01
 
-    mov     word [payload_count], 19
+    mov     si, str_pl_random
+    mov     di, payload_names + 19 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 19], 0x01
+
+    mov     word [payload_count], 20
     popa
     pop     es
     ret
@@ -2986,6 +2991,10 @@ ser_mcr             db 0
 ser_loop            db 0
 ser_rx              db 0
 ser_ok              db 0
+rnd_idx             dw 0
+rnd_varied          dw 0
+rnd_tsc_ok          db 0
+rnd_samples         times 8 dw 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -3317,6 +3326,7 @@ str_pl_keyboard     db "KEYBOARD   - 8042 controller test", 0
 str_pl_speaker      db "SPEAKER    - PIT channel 2 speaker test", 0
 str_pl_vga          db "VGA        - VGA mode and VRAM test", 0
 str_pl_serial       db "SERIAL     - COM1 loopback test", 0
+str_pl_random       db "RANDOM     - CMOS and PIT entropy probe", 0
 str_spk_hdr         db "[PAYLOAD:SPEAKER] Testing PIT channel 2:", 0
 str_spk_p61         db "  Port 61 : 0x", 0
 str_spk_arrow       db " -> 0x", 0
@@ -3341,6 +3351,14 @@ str_ser_loopline    db "  Loopback: ", 0
 str_ser_pass        db "PASS (0x", 0
 str_ser_close       db ")", 0
 str_ser_fail        db "FAIL", 0
+str_rnd_hdr         db "[PAYLOAD:RANDOM] Sampling CMOS, PIT and TSC entropy:", 0
+str_rnd_tsc         db "  TSC     : ", 0
+str_rnd_yes         db "available", 0
+str_rnd_no          db "not available", 0
+str_rnd_sample      db "  Sample  : 0x", 0
+str_rnd_ent         db "  Entropy : ", 0
+str_rnd_pass        db "PASS (8 samples varied)", 0
+str_rnd_stuck       db "WARN (samples identical)", 0
 str_kbd_hdr         db "[PAYLOAD:KEYBOARD] Probing 8042 controller:", 0
 str_kbd_stat        db "  Status  : 0x", 0
 str_kbd_buf         db "  Buffer  : ", 0
