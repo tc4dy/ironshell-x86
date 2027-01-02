@@ -309,6 +309,17 @@ def run_tests():
         out = machine.send("save out.bin a000 4")
         check("already exists" in out, out)
 
+        machine.send("clear")
+        machine.send("sandbox score")
+        out = machine.send("logsave testlog.txt")
+        check("saved " in out and "as TESTLOG.TXT" in out, out)
+        out = machine.send("cat testlog.txt")
+        check("Sandbox integrity score" in out, out)
+        out = machine.send("logsave testlog.txt")
+        check("as TESTLOG.TXT" in out, out)
+        out = machine.send("ls")
+        check(out.count("TESTLOG.TXT") == 1, out)
+
         results.append("all serial test cases passed")
     finally:
         machine.close()

@@ -5,7 +5,7 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
-command_count       equ 26
+command_count       equ 27
 
 %include "config/errors.asm"
 %include "config/policies.asm"
@@ -273,6 +273,10 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .grep
 
+    mov     di, cmd_logsave
+    call    strcmp_pfx
+    jz      .logsave
+
     mov     di, cmd_disasm
     call    strcmp_pfx
     jz      .disasm
@@ -348,6 +352,8 @@ dispatch_cmd:
 .diff:      call command_diff
             jmp .done
 .grep:      call command_grep
+            jmp .done
+.logsave:   call command_logsave
             jmp .done
 .disasm:    call command_disasm
             jmp .done
@@ -1203,6 +1209,8 @@ cmd_show_help:
     mov     si, str_help_diff
     call    log_colored
     mov     si, str_help_grep
+    call    log_colored
+    mov     si, str_help_logsave
     call    log_colored
     mov     si, str_help_disasm
     call    log_colored
@@ -2108,6 +2116,81 @@ command_grep:
     stc
     ret
 
+command_logsave:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    jne     .have_name
+    mov     si, str_log_default
+.have_name:
+    call    fat_parse_input_name
+    call    fat_stream_begin
+    jc      .read_fail
+    mov     ax, [log_line_count]
+    mov     [logsave_total], ax
+    mov     word [logsave_idx], 0
+.line_loop:
+    mov     ax, [logsave_idx]
+    cmp     ax, [logsave_total]
+    jae     .close
+    mov     bx, LOG_LINE_LEN
+    mul     bx
+    mov     si, log_buf
+    add     si, ax
+    mov     di, si
+.find_end:
+    cmp     byte [di], 0
+    je      .trim
+    inc     di
+    jmp     .find_end
+.trim:
+    cmp     di, si
+    je      .trimmed
+    cmp     byte [di - 1], ' '
+    jne     .trimmed
+    dec     di
+    jmp     .trim
+.trimmed:
+    sub     di, si
+    jz      .write_crlf
+    mov     cx, di
+    call    fat_stream_write_block
+    jc      .write_fail
+.write_crlf:
+    mov     si, str_log_crlf
+    mov     cx, 2
+    call    fat_stream_write_block
+    jc      .write_fail
+    inc     word [logsave_idx]
+    jmp     .line_loop
+.close:
+    call    fat_stream_close
+    jc      .done
+    mov     si, str_logsave_ok
+    call    log_partial
+    mov     ax, [fat_st_size]
+    call    log_decimal
+    mov     si, str_logsave_as
+    call    log_partial
+    mov     si, fat_namebuf
+    call    fat_format_short
+    mov     si, fat_dispbuf
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    jmp     .done
+.read_fail:
+    mov     si, str_fat_read_err
+    call    log_error_msg
+    jmp     .done
+.write_fail:
+    mov     si, str_fat_write_err
+    call    log_error_msg
+.done:
+    popa
+    ret
+
 emit_hex_word:
     pusha
     push    ax
@@ -2551,6 +2634,8 @@ grep_index          dw 0
 grep_processed      dw 0
 grep_matches        dw 0
 grep_scrolled       dw 0
+logsave_idx         dw 0
+logsave_total       dw 0
 active_theme_num    db 1
 active_filter_num   db 0
 status_buf          times 80 db 0
@@ -2693,6 +2778,7 @@ str_help_hash       db "  hash <hex> <len>   CRC16 and sum of memory", 0
 str_help_search     db "  search <hex> [s] [n] Search memory bytes", 0
 str_help_diff       db "  diff <hex> <hex> <len> Compare memory", 0
 str_help_grep       db "  grep <text>        Search the execution log", 0
+str_help_logsave    db "  logsave [name]     Save execution log to FAT12", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_help_raw        db "  raw               Run shellcode at 0xA000", 0
 str_help_ls         db "  ls                 List FAT12 root directory", 0
@@ -2887,6 +2973,10 @@ str_err_grep        db "[ERR] Use: grep <text>", 0
 str_grep_indent     db "  ", 0
 str_grep_ok         db "[GREP] matches: ", 0
 str_grep_none       db "[GREP] no matches in log.", 0
+str_log_default     db "LOG.TXT", 0
+str_log_crlf        db 13, 10
+str_logsave_ok      db "[LOG] saved ", 0
+str_logsave_as      db " bytes as ", 0
 str_err_disasm      db "[ERR] Use: disasm <hexaddr> [count]", 0
 str_disasm_pfx      db "  0x", 0
 str_raw_dispatch    db "[RAW] Executing shellcode at 0xA000 via sandbox:", 0
@@ -2930,6 +3020,7 @@ cmd_hash            db "HASH", 0
 cmd_search          db "SEARCH", 0
 cmd_diff            db "DIFF", 0
 cmd_grep            db "GREP", 0
+cmd_logsave         db "LOGSAVE", 0
 cmd_disasm          db "DISASM", 0
 cmd_raw             db "RAW", 0
 cmd_ls              db "LS", 0
@@ -2939,7 +3030,7 @@ cmd_save            db "SAVE", 0
 command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
                     dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
                     dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
-                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
+                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_logsave, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
                     dw cmd_load, cmd_save
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0
