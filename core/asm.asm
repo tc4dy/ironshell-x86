@@ -1238,3 +1238,252 @@ rel_target:
     jne     .bad
     cmp     byte [op_a + o_type], 2
     jne     .bad
+    mov     eax, [op_a + o_disp]
+    movzx   ebx, word [cur_addr]
+    add     ebx, 3
+    call    addr_default
+    cmp     al, 16
+    je      .done16
+    add     ebx, 2
+.done16:
+    mov     ecx, eax
+    sub     ecx, ebx
+    mov     [tmp_dd], ecx
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+rel_target_short:
+    cmp     byte [op_b + o_type], 0
+    jne     .bad
+    cmp     byte [op_a + o_type], 2
+    jne     .bad
+    mov     eax, [op_a + o_disp]
+    movzx   ebx, word [cur_addr]
+    add     ebx, 2
+    mov     ecx, eax
+    sub     ecx, ebx
+    mov     eax, ecx
+    call    is_signed8
+    jc      .bad
+    mov     [tmp_dd], ecx
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+rel_target_near:
+    cmp     byte [op_b + o_type], 0
+    jne     .bad
+    cmp     byte [op_a + o_type], 2
+    jne     .bad
+    mov     eax, [op_a + o_disp]
+    movzx   ebx, word [cur_addr]
+    add     ebx, 4
+    call    addr_default
+    cmp     al, 16
+    je      .done16
+    add     ebx, 2
+.done16:
+    mov     ecx, eax
+    sub     ecx, ebx
+    mov     [tmp_dd], ecx
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+encode_alu:
+    mov     byte [alu_kind], 0
+    mov     di, str_m_add
+    call    mn_eq
+    jz      .alu_add
+    mov     di, str_m_or
+    call    mn_eq
+    jz      .alu_or
+    mov     di, str_m_and
+    call    mn_eq
+    jz      .alu_and
+    mov     di, str_m_sub
+    call    mn_eq
+    jz      .alu_sub
+    mov     di, str_m_xor
+    call    mn_eq
+    jz      .alu_xor
+    mov     di, str_m_cmp
+    call    mn_eq
+    jz      .alu_cmp
+    mov     di, str_m_test
+    call    mn_eq
+    jz      .alu_test
+    stc
+    ret
+.alu_add:
+    mov     byte [alu_base], 0x00
+    mov     byte [alu_ext], 0
+    jmp     .alu_go
+.alu_or:
+    mov     byte [alu_base], 0x08
+    mov     byte [alu_ext], 1
+    jmp     .alu_go
+.alu_and:
+    mov     byte [alu_base], 0x20
+    mov     byte [alu_ext], 4
+    jmp     .alu_go
+.alu_sub:
+    mov     byte [alu_base], 0x28
+    mov     byte [alu_ext], 5
+    jmp     .alu_go
+.alu_xor:
+    mov     byte [alu_base], 0x30
+    mov     byte [alu_ext], 6
+    jmp     .alu_go
+.alu_cmp:
+    mov     byte [alu_base], 0x38
+    mov     byte [alu_ext], 7
+    jmp     .alu_go
+.alu_test:
+    mov     byte [alu_kind], 1
+    mov     byte [alu_base], 0x84
+    mov     byte [alu_ext], 0
+.alu_go:
+    cmp     byte [op_a + o_type], 1
+    je      .a_reg
+    cmp     byte [op_a + o_type], 3
+    je      .a_mem
+    stc
+    ret
+.a_reg:
+    cmp     byte [op_b + o_type], 1
+    je      .rr
+    cmp     byte [op_b + o_type], 2
+    je      .ri
+    cmp     byte [op_b + o_type], 3
+    je      .rm
+    stc
+    ret
+.a_mem:
+    cmp     byte [op_b + o_type], 1
+    jne     .bad
+    mov     al, [op_b + o_size]
+    push    ax
+    call    emit_prefix
+    pop     ax
+    mov     al, [op_a + o_size]
+    call    emit_addr_prefix
+    mov     al, [alu_base]
+    cmp     byte [alu_kind], 0
+    je      .mrow_notest
+    mov     al, 0x84
+.mrow_notest:
+    cmp     byte [op_b + o_size], 8
+    je      .mrow_byte
+    inc     al
+.mrow_byte:
+    call    emit_byte
+    mov     al, [op_b + o_reg]
+    mov     bx, op_a
+    call    encode_modrm
+    clc
+    ret
+.rr:
+    mov     al, [op_a + o_size]
+    cmp     al, [op_b + o_size]
+    jne     .bad
+    call    emit_prefix
+    mov     al, [alu_base]
+    cmp     byte [alu_kind], 0
+    je      .rr_notest
+    mov     al, 0x84
+.rr_notest:
+    cmp     byte [op_a + o_size], 8
+    je      .rr_byte
+    inc     al
+.rr_byte:
+    call    emit_byte
+    mov     al, 0xC0
+    mov     bl, [op_b + o_reg]
+    shl     bl, 3
+    or      al, bl
+    or      al, [op_a + o_reg]
+    call    emit_byte
+    clc
+    ret
+.ri:
+    mov     al, [op_a + o_size]
+    mov     edx, [op_b + o_disp]
+    mov     [tmp_dd], edx
+    call    emit_prefix
+    cmp     byte [op_a + o_size], 8
+    jne     .ri_big
+    mov     al, 0x80
+    cmp     byte [alu_kind], 0
+    je      .ri8_op
+    mov     al, 0xF6
+.ri8_op:
+    call    emit_byte
+    mov     al, [alu_ext]
+    shl     al, 3
+    or      al, 0xC0
+    or      al, [op_a + o_reg]
+    call    emit_byte
+    mov     al, [tmp_dd]
+    call    emit_byte
+    clc
+    ret
+.ri_big:
+    mov     al, 0x81
+    cmp     byte [alu_kind], 0
+    je      .rib_op
+    mov     al, 0xF7
+.rib_op:
+    call    emit_byte
+    mov     al, [alu_ext]
+    shl     al, 3
+    or      al, 0xC0
+    or      al, [op_a + o_reg]
+    call    emit_byte
+    mov     al, [op_a + o_size]
+    call    emit_imm_sized
+    clc
+    ret
+.rm:
+    mov     al, [op_a + o_size]
+    push    ax
+    call    emit_prefix
+    pop     ax
+    mov     al, [op_b + o_size]
+    call    emit_addr_prefix
+    mov     al, [alu_base]
+    cmp     byte [alu_kind], 0
+    jne     .rm_test
+    add     al, 2
+    jmp     .rm_sz
+.rm_test:
+    mov     al, 0x84
+.rm_sz:
+    cmp     byte [op_a + o_size], 8
+    je      .rm_byte
+    inc     al
+.rm_byte:
+    call    emit_byte
+    mov     al, [op_a + o_reg]
+    mov     bx, op_b
+    call    encode_modrm
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+alu_kind  db 0
+alu_base  db 0
+alu_ext   db 0
+addr_tmp  db 0
+jcc_op    db 0
+
+times ASM_MAX_BYTES - ($ - $$) db 0
