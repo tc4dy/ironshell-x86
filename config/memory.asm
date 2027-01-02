@@ -46,11 +46,35 @@ FILTER_MAX_BYTES        equ 1024
 DISASM_ORG              equ 0x20000
 DISASM_SEG              equ 0x2000
 DISASM_OFF              equ 0x0000
-DISASM_LBA              equ 153
+DISASM_LBA              equ 154
 DISASM_SECTORS          equ 24
 DISASM_MAX_BYTES        equ 12288
 
-FAT_RESERVED_SECTORS    equ 177
+PM32_ORG                equ 0x24000
+PM32_SEG                equ 0x2400
+PM32_OFF                equ 0x0000
+PM32_LBA                equ 178
+PM32_SECTORS            equ 32
+PM32_MAX_BYTES          equ 16384
+
+ASM_ORG                 equ 0x28000
+ASM_SEG                 equ 0x2800
+ASM_OFF                 equ 0x0000
+ASM_LBA                 equ 210
+ASM_SECTORS             equ 16
+ASM_MAX_BYTES           equ 8192
+
+SNAP_ORG                equ 0x2C000
+SNAP_SEG                equ 0x2C00
+SNAP_OFF                equ 0x0000
+SNAP_LBA                equ 226
+SNAP_SECTORS            equ 16
+SNAP_MAX_BYTES          equ 8192
+
+MODULE_TABLE_ORG        equ 0x8800
+MODULE_TABLE_LBA        equ 5
+
+FAT_RESERVED_SECTORS    equ 256
 FAT_COUNT               equ 2
 FAT_SECTORS             equ 9
 FAT_ROOT_ENTRIES        equ 224
