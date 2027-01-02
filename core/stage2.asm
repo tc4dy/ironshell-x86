@@ -90,25 +90,29 @@ check_nx:
     mov     eax, 0x80000000
     cpuid
     cmp     eax, 0x80000001
-    jb      .skip
+    jb      .unavail
     mov     eax, 0x80000001
     cpuid
     test    edx, (1 << 20)
-    jz      .off
+    jz      .unavail
+    test    edx, (1 << 6)
+    jz      .unavail
     mov     si, str_nx_on
-    mov     bl, LOG_SLOT_WARN
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    mov     si, str_wx_on
+    mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
     mov     byte [nx_active], 1
     popa
     ret
-.off:
+.unavail:
     mov     si, str_nx_off
-    mov     bl, LOG_SLOT_SUCCESS
+    mov     bl, LOG_SLOT_WARN
     call    log_colored
-    mov     byte [nx_active], 0
-    popa
-    ret
-.skip:
+    mov     si, str_wx_off
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
     mov     byte [nx_active], 0
     popa
     ret
@@ -244,6 +248,18 @@ dispatch_cmd:
     mov     di, cmd_dump
     call    strcmp_pfx
     jz      .dump
+
+    mov     di, cmd_mode
+    call    strcmp_pfx
+    jz      .mode
+
+    mov     di, cmd_undo
+    call    strcmp_pfx
+    jz      .undo
+
+    mov     di, cmd_asm
+    call    strcmp_pfx
+    jz      .asm
 
     mov     di, cmd_theme
     call    strcmp_pfx
