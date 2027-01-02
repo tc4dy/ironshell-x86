@@ -407,6 +407,12 @@ dispatch_cmd:
             jmp .done
 .dump:      call cmd_hexdump
             jmp .done
+.mode:      call command_mode
+            jmp .done
+.undo:      call command_undo
+            jmp .done
+.asm:       call command_asm
+            jmp .done
 .theme:     call cmd_set_theme
             jmp .done
 .filter:    call cmd_set_filter
