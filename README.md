@@ -104,7 +104,10 @@ Once booted in QEMU, the interactive shell accepts:
 | `fill <hex> <byte> <count>` | Fill memory with one byte for count bytes |
 | `loadhex <hex> <bytes>` | Write hex byte string to memory |
 | `disasm <hex> [count]` | Disassemble instructions at an address |
-| `raw` | Execute shellcode at `0xA000` through the sandbox (must end in `retf`) |
+| `raw` | Execute shellcode at `0xA000` (rm16 sandbox or pm32 ring 3 depending on active mode) |
+| `mode <rm16\|pm32>` | Show or switch execution and analysis mode |
+| `asm <hex> <text>` | Assemble one x86-16/x86-32 instruction at an address |
+| `undo` | Restore the most recent time-travel snapshot |
 | `hash <hex> <len>` | Compute CRC16-CCITT and 16-bit sum of memory |
 | `search <hex> [start] [len]` | Search memory for a byte pattern |
 | `diff <hex> <hex> <len>` | Compare two memory regions |
