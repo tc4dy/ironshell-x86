@@ -1589,7 +1589,7 @@ fat_find_free_slot:
     jmp     .root_entry
 .found_root:
     mov     ax, [fat_sec]
-    add     ax, FAT_ROOT_LBA
+    add     ax, [fat_root_lba]
     mov     [fat_slot_lba], ax
     mov     ax, [fat_off]
     mov     [fat_slot_off], ax
@@ -1610,8 +1610,10 @@ fat_find_free_slot:
     cmp     ax, 0xFF8
     jae     .extend
     inc     word [fat_walk_guard]
-    cmp     word [fat_walk_guard], FAT_TOTAL_SECTORS - FAT_DATA_LBA + 4
+    mov     ax, [fat_guard_limit]
+    cmp     word [fat_walk_guard], ax
     ja      .full
+    mov     ax, [fat_walk_cluster]
     call    fat_cluster_lba
     mov     [fat_walk_lba], ax
     mov     bx, fat_buf
