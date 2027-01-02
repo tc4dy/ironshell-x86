@@ -39,6 +39,8 @@ payload_dispatch:
     je      payload_keyboard
     cmp     ax, 16
     je      payload_speaker
+    cmp     ax, 17
+    je      payload_vga
     stc
     ret
 
@@ -1671,6 +1673,87 @@ payload_speaker:
     ret
 .fail:
     mov     si, str_spk_bad
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+    popa
+    clc
+    ret
+
+payload_vga:
+    pusha
+    mov     si, str_vga_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    mov     ah, 0x0F
+    int     0x10
+    mov     [vga_mode], al
+    mov     [vga_cols], ah
+    mov     [vga_page], bh
+    mov     ah, 0x03
+    mov     bh, [vga_page]
+    int     0x10
+    mov     [vga_row], dh
+    mov     [vga_col], dl
+    mov     [vga_shape], cx
+    push    es
+    mov     ax, VGA_SEG
+    mov     es, ax
+    mov     ax, [es:3998]
+    mov     [vga_saved], ax
+    mov     ax, 0x075A
+    mov     [es:3998], ax
+    mov     ax, [es:3998]
+    cmp     ax, 0x075A
+    sete    byte [vga_ok]
+    mov     ax, [vga_saved]
+    mov     [es:3998], ax
+    pop     es
+    mov     si, str_vga_mode
+    call    log_partial
+    mov     al, [vga_mode]
+    call    emit_hex_byte_inline
+    mov     si, str_vga_cols
+    call    log_partial
+    mov     al, [vga_cols]
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_vga_page
+    call    log_partial
+    mov     al, [vga_page]
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_vga_cursor
+    call    log_partial
+    mov     al, [vga_row]
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_vga_comma
+    call    log_partial
+    mov     al, [vga_col]
+    xor     ah, ah
+    call    log_decimal
+    mov     si, str_vga_shape
+    call    log_partial
+    mov     ax, [vga_shape]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_vga_vram
+    call    log_partial
+    cmp     byte [vga_ok], 0
+    je      .vram_fail
+    mov     si, str_vga_pass
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.vram_fail:
+    mov     si, str_vga_fail
     mov     bl, LOG_SLOT_WARN
     call    log_colored
     popa

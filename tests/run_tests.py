@@ -277,6 +277,10 @@ def run_tests():
         out = machine.send("run")
         check("PAYLOAD:SPEAKER" in out and "Divisor : 0x04A9" in out and "Beep    :" in out, out)
 
+        machine.send("sel 17")
+        out = machine.send("run")
+        check("PAYLOAD:VGA" in out and "Mode    : 0x" in out and "Cursor  :" in out and "VRAM    : PASS" in out, out)
+
         machine.send("theme 3")
         out = machine.send("themes")
         check("HACKER" in out, out)

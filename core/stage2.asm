@@ -2848,7 +2848,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 16], 0x01
 
-    mov     word [payload_count], 17
+    mov     si, str_pl_vga
+    mov     di, payload_names + 17 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 17], 0x01
+
+    mov     word [payload_count], 18
     popa
     pop     es
     ret
@@ -2964,6 +2969,14 @@ kbd_status          db 0
 kbd_data            db 0
 spk_port            db 0
 spk_on              db 0
+vga_mode            db 0
+vga_cols            db 0
+vga_page            db 0
+vga_row             db 0
+vga_col             db 0
+vga_shape           dw 0
+vga_saved           dw 0
+vga_ok              db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -3293,6 +3306,7 @@ str_pl_acpi         db "ACPI       - ACPI RSDP locator", 0
 str_pl_pit          db "PIC/PIT    - PIC and PIT state probe", 0
 str_pl_keyboard     db "KEYBOARD   - 8042 controller test", 0
 str_pl_speaker      db "SPEAKER    - PIT channel 2 speaker test", 0
+str_pl_vga          db "VGA        - VGA mode and VRAM test", 0
 str_spk_hdr         db "[PAYLOAD:SPEAKER] Testing PIT channel 2:", 0
 str_spk_p61         db "  Port 61 : 0x", 0
 str_spk_arrow       db " -> 0x", 0
@@ -3300,6 +3314,16 @@ str_spk_div         db "  Divisor : 0x04A9 (1000 Hz)", 0
 str_spk_beep        db "  Beep    : ", 0
 str_spk_ok          db "OK (gate toggled, restored)", 0
 str_spk_bad         db "gate bits not set", 0
+str_vga_hdr         db "[PAYLOAD:VGA] Probing VGA text state:", 0
+str_vga_mode        db "  Mode    : 0x", 0
+str_vga_cols        db "  cols=", 0
+str_vga_page        db " page=", 0
+str_vga_cursor      db "  Cursor  : row=", 0
+str_vga_comma       db " col=", 0
+str_vga_shape       db " shape=0x", 0
+str_vga_vram        db "  VRAM    : ", 0
+str_vga_pass        db "PASS", 0
+str_vga_fail        db "FAIL", 0
 str_kbd_hdr         db "[PAYLOAD:KEYBOARD] Probing 8042 controller:", 0
 str_kbd_stat        db "  Status  : 0x", 0
 str_kbd_buf         db "  Buffer  : ", 0
