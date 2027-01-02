@@ -4288,10 +4288,51 @@ str_help_break      db "  break [hex]        Set or clear breakpoint", 0
 str_help_trace      db "  trace [n]          Step and record instructions", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_help_raw        db "  raw               Run shellcode at 0xA000", 0
+str_help_mode       db "  mode <rm16|pm32>   Switch execution mode", 0
+str_help_undo       db "  undo               Restore previous snapshot", 0
+str_help_asm        db "  asm <addr> <text>  Assemble one instruction", 0
 str_help_ls         db "  ls                 List FAT12 root directory", 0
 str_help_cat        db "  cat <name>         Print a FAT12 text file", 0
 str_help_load       db "  load <name>        Load FAT12 file to 0xA000", 0
 str_help_save       db "  save <name> a l    Save memory to FAT12 file", 0
+str_mode_rm16       db "rm16", 0
+str_mode_pm32       db "pm32", 0
+str_mode_usage      db "[ERR] Use: mode <rm16|pm32>", 0
+str_mode_now_rm     db "[MODE] real mode (16-bit)", 0
+str_mode_now_pm     db "[MODE] protected mode (32-bit ring3)", 0
+str_mode_cur_rm     db "[MODE] current: rm16", 0
+str_mode_cur_pm     db "[MODE] current: pm32", 0
+str_raw_pm_hdr      db "[RAW:PM32] Executing shellcode at 0xA000 in ring 3:", 0
+str_raw_pm_ok       db "  [OK] shellcode returned from ring 3", 0
+str_pm32_fault      db "  [PM32] fault vec=0x", 0
+str_pm32_err        db " err=0x", 0
+str_pm32_eip        db " eip=0x", 0
+str_pm32_cr2        db " cr2=0x", 0
+str_pm32_step_fault db "[PM32] CPU exception during step", 0
+str_dbg_reason_fault db "fault", 0
+str_pm_eax          db "  EAX=", 0
+str_pm_ebx          db " EBX=", 0
+str_pm_ecx          db " ECX=", 0
+str_pm_edx          db " EDX=", 0
+str_pm_esi          db "  ESI=", 0
+str_pm_edi          db " EDI=", 0
+str_pm_ebp          db " EBP=", 0
+str_pm_esp          db " ESP=", 0
+str_pm_eip          db "  EIP=", 0
+str_pm_efl          db " EFLAGS=", 0
+str_pm_cr2l         db " CR2=", 0
+str_pm_segs         db "  CS=", 0
+str_pm_ds           db " DS=", 0
+str_pm_ss           db " SS=", 0
+str_undo_none       db "[UNDO] no snapshot available", 0
+str_undo_rm_ok      db "[UNDO] restored snapshot (rm16)", 0
+str_undo_pm_ok      db "[UNDO] restored snapshot (pm32)", 0
+str_asm_usage       db "[ERR] Use: asm <hexaddr> <instruction>", 0
+str_asm_ok          db "[ASM] wrote ", 0
+str_asm_at          db " bytes at 0x", 0
+str_asm_bytes       db "", 0
+str_asm_sep         db "  0x", 0
+str_asm_err         db "[ASM] encoding error", 0
 str_sel_ok          db "[OK] Payload selection updated.", 0
 str_err_bad_idx     db "[ERR] Invalid index. Provide a decimal number.", 0
 str_err_oob         db "[ERR] Index out of range.", 0
