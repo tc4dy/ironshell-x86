@@ -2863,7 +2863,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 19], 0x01
 
-    mov     word [payload_count], 20
+    mov     si, str_pl_paging
+    mov     di, payload_names + 20 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 20], 0x01
+
+    mov     word [payload_count], 21
     popa
     pop     es
     ret
@@ -2995,6 +3000,10 @@ rnd_idx             dw 0
 rnd_varied          dw 0
 rnd_tsc_ok          db 0
 rnd_samples         times 8 dw 0
+pg_cr0              dd 0
+pg_cr4              dd 0
+pg_edx              dd 0
+pg_cr4_ok           db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -3327,6 +3336,7 @@ str_pl_speaker      db "SPEAKER    - PIT channel 2 speaker test", 0
 str_pl_vga          db "VGA        - VGA mode and VRAM test", 0
 str_pl_serial       db "SERIAL     - COM1 loopback test", 0
 str_pl_random       db "RANDOM     - CMOS and PIT entropy probe", 0
+str_pl_paging       db "PAGING     - CR0 and paging capability probe", 0
 str_spk_hdr         db "[PAYLOAD:SPEAKER] Testing PIT channel 2:", 0
 str_spk_p61         db "  Port 61 : 0x", 0
 str_spk_arrow       db " -> 0x", 0
@@ -3359,6 +3369,20 @@ str_rnd_sample      db "  Sample  : 0x", 0
 str_rnd_ent         db "  Entropy : ", 0
 str_rnd_pass        db "PASS (8 samples varied)", 0
 str_rnd_stuck       db "WARN (samples identical)", 0
+str_pg_hdr          db "[PAYLOAD:PAGING] Reading paging control state:", 0
+str_pg_cr0          db "  CR0     : 0x", 0
+str_pg_cr4          db "  CR4     : 0x", 0
+str_pg_na           db "N/A", 0
+str_pg_pgbit        db "  PG bit  : ", 0
+str_pg_on           db "ON", 0
+str_pg_off          db "OFF", 0
+str_pg_feat         db "  Flags   : ", 0
+str_pg_pse          db "PSE=", 0
+str_pg_pae          db " PAE=", 0
+str_pg_pge          db " PGE=", 0
+str_pg_pse36        db " PSE36=", 0
+str_pg_one          db "1", 0
+str_pg_zero         db "0", 0
 str_kbd_hdr         db "[PAYLOAD:KEYBOARD] Probing 8042 controller:", 0
 str_kbd_stat        db "  Status  : 0x", 0
 str_kbd_buf         db "  Buffer  : ", 0

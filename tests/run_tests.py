@@ -289,6 +289,10 @@ def run_tests():
         out = machine.send("run")
         check("PAYLOAD:RANDOM" in out and "Sample  : 0x" in out and "Entropy :" in out, out)
 
+        machine.send("sel 20")
+        out = machine.send("run")
+        check("PAYLOAD:PAGING" in out and "CR0     : 0x" in out and "PG bit  :" in out and "Flags   : PSE=" in out, out)
+
         machine.send("theme 3")
         out = machine.send("themes")
         check("HACKER" in out, out)

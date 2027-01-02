@@ -45,6 +45,8 @@ payload_dispatch:
     je      payload_serial
     cmp     ax, 19
     je      payload_random
+    cmp     ax, 20
+    je      payload_paging
     stc
     ret
 
@@ -1945,6 +1947,117 @@ payload_random:
 .stuck:
     mov     si, str_rnd_stuck
     mov     bl, LOG_SLOT_WARN
+    call    log_colored
+    popa
+    clc
+    ret
+
+payload_paging:
+    pusha
+    mov     si, str_pg_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    mov     eax, cr0
+    mov     [pg_cr0], eax
+    mov     word [pg_cr4], 0
+    mov     word [pg_cr4 + 2], 0
+    mov     byte [pg_cr4_ok], 0
+    xor     eax, eax
+    cpuid
+    test    eax, eax
+    jz      .print
+    mov     eax, 1
+    cpuid
+    mov     [pg_edx], edx
+    mov     ecx, eax
+    shr     ecx, 8
+    and     ecx, 0x0F
+    cmp     ecx, 5
+    jb      .print
+    mov     eax, cr4
+    mov     [pg_cr4], eax
+    mov     byte [pg_cr4_ok], 1
+.print:
+    mov     si, str_pg_cr0
+    call    log_partial
+    mov     ax, [pg_cr0 + 2]
+    call    emit_hex_word
+    mov     ax, [pg_cr0]
+    call    emit_hex_word
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_pg_cr4
+    call    log_partial
+    cmp     byte [pg_cr4_ok], 0
+    je      .cr4_na
+    mov     ax, [pg_cr4 + 2]
+    call    emit_hex_word
+    mov     ax, [pg_cr4]
+    call    emit_hex_word
+    jmp     .cr4_done
+.cr4_na:
+    mov     si, str_pg_na
+    call    log_partial
+.cr4_done:
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_pg_pgbit
+    call    log_partial
+    test    word [pg_cr0 + 2], 0x8000
+    jnz     .pg_on
+    mov     si, str_pg_off
+    jmp     .pg_done
+.pg_on:
+    mov     si, str_pg_on
+.pg_done:
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_pg_feat
+    call    log_partial
+    mov     si, str_pg_pse
+    call    log_partial
+    test    word [pg_edx], 0x0008
+    jz      .pse0
+    mov     si, str_pg_one
+    jmp     .pse1
+.pse0:
+    mov     si, str_pg_zero
+.pse1:
+    call    log_partial
+    mov     si, str_pg_pae
+    call    log_partial
+    test    word [pg_edx], 0x0040
+    jz      .pae0
+    mov     si, str_pg_one
+    jmp     .pae1
+.pae0:
+    mov     si, str_pg_zero
+.pae1:
+    call    log_partial
+    mov     si, str_pg_pge
+    call    log_partial
+    test    word [pg_edx], 0x2000
+    jz      .pge0
+    mov     si, str_pg_one
+    jmp     .pge1
+.pge0:
+    mov     si, str_pg_zero
+.pge1:
+    call    log_partial
+    mov     si, str_pg_pse36
+    call    log_partial
+    test    word [pg_edx + 2], 0x0002
+    jz      .pse360
+    mov     si, str_pg_one
+    jmp     .pse361
+.pse360:
+    mov     si, str_pg_zero
+.pse361:
+    call    log_partial
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
     call    log_colored
     popa
     clc
