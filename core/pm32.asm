@@ -213,3 +213,111 @@ pm32_setup_paging:
 .pae_user:
     mov     edx, 7
 .pae_nx:
+    or      eax, edx
+    mov     [es:di], eax
+    xor     edx, edx
+    cmp     ebx, 4
+    je      .pae_store
+    cmp     ebx, 10
+    je      .pae_store
+    cmp     ebx, 0x24
+    jb      .pae_nx_bit
+    cmp     ebx, 0x27
+    jbe     .pae_store
+.pae_nx_bit:
+    mov     edx, 0x80000000
+.pae_store:
+    mov     [es:di + 4], edx
+    add     di, 8
+    inc     ebx
+    cmp     ebx, 512
+    jb      .pae_loop
+    ret
+
+pm32_setup_tables:
+    mov     ax, PM32_SEG
+    mov     ds, ax
+    mov     byte [gdt_tss + 5], 0x89
+    mov     dword [tss + 4], 0x00033F00
+    mov     word [tss + 8], 0x0010
+    mov     word [tss + 102], 104
+    ret
+
+pm32_get:
+    push    ds
+    mov     ax, PM32_SEG
+    mov     ds, ax
+    mov     si, ctx_block
+    mov     cx, CTX_SIZE
+    cld
+    rep     movsb
+    pop     ds
+    retf
+
+pm32_set:
+    push    ds
+    push    es
+    cld
+    mov     ax, es
+    mov     ds, ax
+    mov     ax, PM32_SEG
+    mov     es, ax
+    mov     si, di
+    mov     di, ctx_block
+    mov     cx, CTX_SIZE
+    cld
+    rep     movsb
+    pop     es
+    pop     ds
+    retf
+
+pm32_info:
+    call    pm32_detect
+    mov     al, [cs:feature_pae]
+    mov     ah, [cs:feature_nx]
+    mov     dl, [cs:use_pae]
+    retf
+
+gdt_base:
+    dq      0x0000000000000000
+    dw      0xFFFF
+    dw      0x0000
+    db      0x00
+    db      0x9A
+    db      0xCF
+    db      0x00
+    dw      0xFFFF
+    dw      0x0000
+    db      0x00
+    db      0x92
+    db      0xCF
+    db      0x00
+    dw      0xFFFF
+    dw      0x0000
+    db      0x00
+    db      0xFA
+    db      0xCF
+    db      0x00
+    dw      0xFFFF
+    dw      0x0000
+    db      0x00
+    db      0xF2
+    db      0xCF
+    db      0x00
+    dw      0xFFFF
+    dw      (PM32_ORG & 0xFFFF)
+    db      ((PM32_ORG >> 16) & 0xFF)
+    db      0x9A
+    db      0x00
+    db      ((PM32_ORG >> 24) & 0xFF)
+    dw      0xFFFF
+    dw      (PM32_ORG & 0xFFFF)
+    db      ((PM32_ORG >> 16) & 0xFF)
+    db      0x92
+    db      0x00
+    db      ((PM32_ORG >> 24) & 0xFF)
+gdt_tss:
+    dw      tss_end - tss - 1
+    dw      ((PM32_ORG & 0xFFFF) + tss)
+    db      ((PM32_ORG >> 16) & 0xFF)
+    db      0x89
