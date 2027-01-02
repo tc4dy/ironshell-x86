@@ -1048,9 +1048,10 @@ fat_find_entry:
 .root_start:
     mov     word     [fat_walk_sec], 0
 .root_loop:
-    cmp     word [fat_walk_sec], FAT_ROOT_SECTORS
+    mov     ax, [fat_root_secs]
+    cmp     word [fat_walk_sec], ax
     jae     .notfound
-    mov     ax, FAT_ROOT_LBA
+    mov     ax, [fat_root_lba]
     add     ax, [fat_walk_sec]
     mov     [fat_walk_lba], ax
     mov     bx, fat_buf
@@ -1126,7 +1127,7 @@ fat_find_in_sector:
 
 fat_cluster_lba:
     sub     ax, 2
-    add     ax, FAT_DATA_LBA
+    add     ax, [fat_data_lba]
     ret
 
 fat_next_cluster:
