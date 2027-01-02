@@ -60,6 +60,12 @@ $(IMAGE): $(STAGE1) $(LOADER) build/modtable.bin $(STAGE2) $(SANDBOX) $(THEME) $
 	@$(DD) if=$(FILTER) of=$(IMAGE) bs=512 seek=$(FILTER_SECTOR) conv=notrunc status=none
 	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(DISASM)" $(DISASM_SECTOR)
 	@$(DD) if=$(DISASM) of=$(IMAGE) bs=512 seek=$(DISASM_SECTOR) conv=notrunc status=none
+	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(PM32)" $(PM32_SECTOR)
+	@$(DD) if=$(PM32) of=$(IMAGE) bs=512 seek=$(PM32_SECTOR) conv=notrunc status=none
+	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(ASM)" $(ASM_SECTOR)
+	@$(DD) if=$(ASM) of=$(IMAGE) bs=512 seek=$(ASM_SECTOR) conv=notrunc status=none
+	@printf '  [IMG]   Writing %-12s -> sector %d\n' "$(SNAP)" $(SNAP_SECTOR)
+	@$(DD) if=$(SNAP) of=$(IMAGE) bs=512 seek=$(SNAP_SECTOR) conv=notrunc status=none
 	@python3 tools/mkfat.py $(IMAGE)
 	@printf '  [OK]    Disk image ready: %s\n' "$(IMAGE)"
 
@@ -73,8 +79,10 @@ $(STAGE1): boot/stage1.asm config/memory.asm config/errors.asm
 	fi; \
 	printf '  [OK]    %s (%d bytes)\n' "$@" $$SIZE
 
-$(LOADER): boot/loader.asm config/memory.asm lib/disk.asm $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) tools/gen_checksums.py
-	@python3 tools/gen_checksums.py build/checksums.inc
+build/modtable.bin: $(STAGE2) $(SANDBOX) $(THEME) $(FILTER) $(DISASM) $(PM32) $(ASM) $(SNAP) tools/mkmodtable.py
+	@python3 tools/mkmodtable.py build/modtable.bin
+
+$(LOADER): boot/loader.asm config/memory.asm lib/disk.asm build/modtable.bin
 	@printf '  [ASM]   %s\n' "$<"
 	@$(NASM) $(NASMFLAGS) -o $@ $<
 	@SIZE=$$(wc -c < $@); \
