@@ -1342,6 +1342,12 @@ cmd_show_help:
     call    log_colored
     mov     si, str_help_raw
     call    log_colored
+    mov     si, str_help_mode
+    call    log_colored
+    mov     si, str_help_undo
+    call    log_colored
+    mov     si, str_help_asm
+    call    log_colored
     mov     si, str_help_ls
     call    log_colored
     mov     si, str_help_cat
