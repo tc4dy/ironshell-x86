@@ -269,6 +269,10 @@ def run_tests():
         out = machine.send("run")
         check("PIC M   :" in out and "PIT ch0" in out, out)
 
+        machine.send("sel 15")
+        out = machine.send("run")
+        check("PAYLOAD:KEYBOARD" in out and "Status  :" in out and "Buffer  :" in out, out)
+
         machine.send("theme 3")
         out = machine.send("themes")
         check("HACKER" in out, out)

@@ -35,6 +35,8 @@ payload_dispatch:
     je      payload_acpi
     cmp     ax, 14
     je      payload_pit
+    cmp     ax, 15
+    je      payload_keyboard
     stc
     ret
 
@@ -1536,6 +1538,65 @@ payload_pit:
     mov     al, [pit_port61]
     call    emit_hex_byte_inline
     mov     si, str_empty
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+
+payload_keyboard:
+    pusha
+    mov     si, str_kbd_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    mov     dx, 0x64
+    in      al, dx
+    mov     [kbd_status], al
+    mov     si, str_kbd_stat
+    call    log_partial
+    mov     al, [kbd_status]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_kbd_buf
+    call    log_partial
+    test    byte [kbd_status], 0x01
+    jz      .buf_empty
+    mov     dx, 0x60
+    in      al, dx
+    mov     [kbd_data], al
+    mov     si, str_kbd_data
+    call    log_partial
+    mov     al, [kbd_data]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    jmp     .check_err
+.buf_empty:
+    mov     si, str_kbd_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+.check_err:
+    mov     si, str_kbd_err
+    call    log_partial
+    mov     al, [kbd_status]
+    and     al, 0xC0
+    jz      .no_err
+    mov     si, str_kbd_errset
+    call    log_partial
+    mov     al, [kbd_status]
+    and     al, 0xC0
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+    popa
+    clc
+    ret
+.no_err:
+    mov     si, str_kbd_errnone
     mov     bl, LOG_SLOT_SUCCESS
     call    log_colored
     popa

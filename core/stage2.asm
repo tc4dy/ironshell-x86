@@ -2838,7 +2838,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 14], 0x01
 
-    mov     word [payload_count], 15
+    mov     si, str_pl_keyboard
+    mov     di, payload_names + 15 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 15], 0x01
+
+    mov     word [payload_count], 16
     popa
     pop     es
     ret
@@ -2950,6 +2955,8 @@ pit_simr            db 0
 pit_ch0             dw 0
 pit_ch2             dw 0
 pit_port61          db 0
+kbd_status          db 0
+kbd_data            db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -3277,6 +3284,15 @@ str_pl_a20          db "A20        - A20 gate toggle test", 0
 str_pl_smbios       db "SMBIOS     - SMBIOS entry point probe", 0
 str_pl_acpi         db "ACPI       - ACPI RSDP locator", 0
 str_pl_pit          db "PIC/PIT    - PIC and PIT state probe", 0
+str_pl_keyboard     db "KEYBOARD   - 8042 controller test", 0
+str_kbd_hdr         db "[PAYLOAD:KEYBOARD] Probing 8042 controller:", 0
+str_kbd_stat        db "  Status  : 0x", 0
+str_kbd_buf         db "  Buffer  : ", 0
+str_kbd_empty       db "empty (OBF clear)", 0
+str_kbd_data        db "pending 0x", 0
+str_kbd_err         db "  Errors  : ", 0
+str_kbd_errnone     db "none", 0
+str_kbd_errset      db "status flags 0x", 0
 
 cmd_run             db "RUN", 0
 cmd_list            db "LIST", 0
