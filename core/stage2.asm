@@ -5,7 +5,7 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
-command_count       equ 22
+command_count       equ 23
 
 %include "config/errors.asm"
 %include "config/policies.asm"
@@ -257,6 +257,10 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .loadhex
 
+    mov     di, cmd_hash
+    call    strcmp_pfx
+    jz      .hash
+
     mov     di, cmd_disasm
     call    strcmp_pfx
     jz      .disasm
@@ -324,6 +328,8 @@ dispatch_cmd:
 .fill:      call command_fill
             jmp .done
 .loadhex:   call command_loadhex
+            jmp .done
+.hash:      call command_hash
             jmp .done
 .disasm:    call command_disasm
             jmp .done
@@ -1172,6 +1178,8 @@ cmd_show_help:
     call    log_colored
     mov     si, str_help_write
     call    log_colored
+    mov     si, str_help_hash
+    call    log_colored
     mov     si, str_help_disasm
     call    log_colored
     mov     si, str_help_raw
@@ -1579,6 +1587,85 @@ command_loadhex:
     mov     si, str_err_loadhex
     call    log_error_msg
     popa
+    ret
+
+command_hash:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    call    parse_hex_word_si
+    jc      .bad
+    mov     [edit_addr], ax
+    call    skip_hex_digits_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .bad
+    call    parse_decimal_si
+    jc      .bad
+    test    ax, ax
+    jz      .bad
+    mov     [hash_len], ax
+    mov     bx, [edit_addr]
+    add     ax, bx
+    jnc     .range_ok
+    cmp     ax, 0
+    jne     .bad
+.range_ok:
+    push    es
+    xor     ax, ax
+    mov     es, ax
+    mov     si, [edit_addr]
+    mov     word [hash_crc], 0xFFFF
+    mov     word [hash_sum], 0
+    mov     cx, [hash_len]
+.hash_loop:
+    test    cx, cx
+    jz      .hash_done
+    mov     al, [es:si]
+    inc     si
+    xor     ah, ah
+    add     [hash_sum], ax
+    mov     bx, [hash_crc]
+    xor     bh, al
+    push    cx
+    mov     cx, 8
+.bit_loop:
+    shl     bx, 1
+    jnc     .no_poly
+    xor     bx, 0x1021
+.no_poly:
+    loop    .bit_loop
+    pop     cx
+    mov     [hash_crc], bx
+    dec     cx
+    jmp     .hash_loop
+.hash_done:
+    pop     es
+    mov     si, str_hash_hdr
+    call    log_partial
+    mov     ax, [hash_crc]
+    call    emit_hex_word
+    mov     si, str_hash_sum
+    call    log_partial
+    mov     ax, [hash_sum]
+    call    emit_hex_word
+    mov     si, str_hash_len
+    call    log_partial
+    mov     ax, [hash_len]
+    call    log_decimal
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    popa
+    clc
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_err_hash
+    call    log_error_msg
+    popa
+    stc
     ret
 
 emit_hex_word:
@@ -1998,6 +2085,9 @@ edit_addr           dw 0
 edit_value          dw 0
 edit_count          dw 0
 edit_len            dw 0
+hash_crc            dw 0
+hash_sum            dw 0
+hash_len            dw 0
 active_theme_num    db 1
 active_filter_num   db 0
 status_buf          times 80 db 0
@@ -2136,6 +2226,7 @@ str_help_filter     db "  filter <0-5>     Filter log by color", 0
 str_help_filters    db "  filters          List all available log filters", 0
 str_help_errors     db "  errors           Show last error and description", 0
 str_help_write      db "  poke fill loadhex  Edit memory", 0
+str_help_hash       db "  hash <hex> <len>   CRC16 and sum of memory", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_help_raw        db "  raw               Run shellcode at 0xA000", 0
 str_help_ls         db "  ls                 List FAT12 root directory", 0
@@ -2310,6 +2401,10 @@ str_load_at         db " bytes at 0x", 0
 str_err_poke        db "[ERR] Use: poke <hexaddr> <hexbyte>", 0
 str_err_fill        db "[ERR] Use: fill <hexaddr> <hexbyte> <count>", 0
 str_err_loadhex     db "[ERR] Use: loadhex <hexaddr> <hexbytes>", 0
+str_err_hash        db "[ERR] Use: hash <hexaddr> <declen>", 0
+str_hash_hdr        db "[HASH] CRC16=0x", 0
+str_hash_sum        db " sum=0x", 0
+str_hash_len        db " bytes=", 0
 str_err_disasm      db "[ERR] Use: disasm <hexaddr> [count]", 0
 str_disasm_pfx      db "  0x", 0
 str_raw_dispatch    db "[RAW] Executing shellcode at 0xA000 via sandbox:", 0
@@ -2349,6 +2444,7 @@ cmd_errors          db "ERRORS", 0
 cmd_poke            db "POKE", 0
 cmd_fill            db "FILL", 0
 cmd_loadhex         db "LOADHEX", 0
+cmd_hash            db "HASH", 0
 cmd_disasm          db "DISASM", 0
 cmd_raw             db "RAW", 0
 cmd_ls              db "LS", 0
@@ -2358,7 +2454,7 @@ cmd_save            db "SAVE", 0
 command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
                     dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
                     dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
-                    dw cmd_loadhex, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
+                    dw cmd_loadhex, cmd_hash, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
                     dw cmd_load, cmd_save
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0

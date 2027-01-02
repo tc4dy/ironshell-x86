@@ -167,6 +167,12 @@ def run_tests():
         check("0xA020: mov ax, 0x1234" in out, out)
         check("0xA023: mov bp, sp" in out, out)
 
+        machine.send("loadhex a030 12345678")
+        out = machine.send("hash a030 4")
+        check("CRC16=0x30EC sum=0x0114 bytes=4" in out, out)
+        out = machine.send("hash a030 0")
+        check("Use: hash" in out, out)
+
         machine.send("loadhex a000 b83412cb")
         out = machine.send("raw")
         check("shellcode returned with retf" in out, out)
