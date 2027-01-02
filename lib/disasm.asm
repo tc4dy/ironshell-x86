@@ -1318,7 +1318,7 @@ format_one_byte:
     call    out_str
     ret
 .insw:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .insd
     mov     si, str_insw
     jmp     .ins_go
@@ -1332,7 +1332,7 @@ format_one_byte:
     call    out_str
     ret
 .outsw:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .outsd
     mov     si, str_outsw
     jmp     .outs_go
