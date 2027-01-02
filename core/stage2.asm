@@ -4225,8 +4225,10 @@ filter_match_ptr    dw FILTER_ORG + 6, 0x0000
 str_sep             db "------------------------------------------------------", 0
 str_env_start       db "[ENV] Running environment security checks...", 0
 str_cpuid_none      db "  [CPUID]   Not supported on this CPU", 0
-str_nx_on           db "  [NX/DEP]  CPU supports NX, paging off in real mode", 0
-str_nx_off          db "  [NX/DEP]  Not supported by CPU, exec guard absent", 0
+str_nx_on           db "  [NX] NX: enabled (PAE/NXE)", 0
+str_nx_off          db "  [NX] NX: unavailable (P5, legacy paging)", 0
+str_wx_on           db "  [W^X] W^X: enforced (NX + page RW/US)", 0
+str_wx_off          db "  [W^X] W^X: partial (page RW/US only)", 0
 str_smep_on         db "  [SMEP]    CPU supports SMEP, inactive in real mode", 0
 str_smep_off        db "  [SMEP]    Not supported by CPU", 0
 str_cpuid_hdr       db "  [CPUID]   Vendor identification complete", 0
