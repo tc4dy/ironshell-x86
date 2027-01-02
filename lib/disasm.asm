@@ -99,6 +99,11 @@ disasm_line:
     pop     bx
     retf
 
+
+disasm_set_mode:
+    mov     [cs:dis_mode], al
+    retf
+
 decode_insn:
     mov     byte [bad_insn], 0
     mov     byte [pref_seg], 0
@@ -163,6 +168,12 @@ decode_insn:
     inc     si
     jmp     .prefix
 .got_opcode:
+    mov     al, [op66]
+    xor     al, [dis_mode]
+    mov     [op32], al
+    mov     al, [op67]
+    xor     al, [dis_mode]
+    mov     [ad32], al
     mov     al, [srcbuf + si]
     mov     [opcode], al
     inc     si
