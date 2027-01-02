@@ -3491,6 +3491,10 @@ command_break:
     ret
 
 command_regs:
+    cmp     byte [work_mode], 1
+    jne     .rm_path
+    jmp     command_regs_pm32
+.rm_path:
     pusha
     call    dbg_ensure_init
     mov     si, str_dbg_regs_hdr
