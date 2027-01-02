@@ -1576,7 +1576,7 @@ format_one_byte:
     call    out_str
     ret
 .cbw:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .cwde
     mov     si, str_cbw
     jmp     .cbw_go
@@ -1586,7 +1586,7 @@ format_one_byte:
     call    out_str
     ret
 .cwd:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .cdq
     mov     si, str_cwd
     jmp     .cwd_go
