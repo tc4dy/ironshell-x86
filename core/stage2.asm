@@ -2843,7 +2843,12 @@ init_payloads:
     call    strcpy_bounded_name
     mov     byte [payload_flags + 15], 0x01
 
-    mov     word [payload_count], 16
+    mov     si, str_pl_speaker
+    mov     di, payload_names + 16 * PAYLOAD_NAME_LEN
+    call    strcpy_bounded_name
+    mov     byte [payload_flags + 16], 0x01
+
+    mov     word [payload_count], 17
     popa
     pop     es
     ret
@@ -2957,6 +2962,8 @@ pit_ch2             dw 0
 pit_port61          db 0
 kbd_status          db 0
 kbd_data            db 0
+spk_port            db 0
+spk_on              db 0
 e820_count          dw 0
 conv_mem_kb         dw 0
 e820_buf            times E820_BUF_MAX * E820_ENTRY_SIZE db 0
@@ -3285,6 +3292,14 @@ str_pl_smbios       db "SMBIOS     - SMBIOS entry point probe", 0
 str_pl_acpi         db "ACPI       - ACPI RSDP locator", 0
 str_pl_pit          db "PIC/PIT    - PIC and PIT state probe", 0
 str_pl_keyboard     db "KEYBOARD   - 8042 controller test", 0
+str_pl_speaker      db "SPEAKER    - PIT channel 2 speaker test", 0
+str_spk_hdr         db "[PAYLOAD:SPEAKER] Testing PIT channel 2:", 0
+str_spk_p61         db "  Port 61 : 0x", 0
+str_spk_arrow       db " -> 0x", 0
+str_spk_div         db "  Divisor : 0x04A9 (1000 Hz)", 0
+str_spk_beep        db "  Beep    : ", 0
+str_spk_ok          db "OK (gate toggled, restored)", 0
+str_spk_bad         db "gate bits not set", 0
 str_kbd_hdr         db "[PAYLOAD:KEYBOARD] Probing 8042 controller:", 0
 str_kbd_stat        db "  Status  : 0x", 0
 str_kbd_buf         db "  Buffer  : ", 0

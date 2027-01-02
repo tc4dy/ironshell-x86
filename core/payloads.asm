@@ -37,6 +37,8 @@ payload_dispatch:
     je      payload_pit
     cmp     ax, 15
     je      payload_keyboard
+    cmp     ax, 16
+    je      payload_speaker
     stc
     ret
 
@@ -1598,6 +1600,78 @@ payload_keyboard:
 .no_err:
     mov     si, str_kbd_errnone
     mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+
+spk_delay:
+    mov     cx, 0x0100
+.outer:
+    mov     dx, 0xFFFF
+.inner:
+    dec     dx
+    jnz     .inner
+    loop    .outer
+    ret
+
+payload_speaker:
+    pusha
+    mov     si, str_spk_hdr
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    mov     dx, 0x61
+    in      al, dx
+    mov     [spk_port], al
+    mov     si, str_spk_p61
+    call    log_partial
+    mov     al, [spk_port]
+    call    emit_hex_byte_inline
+    mov     si, str_spk_arrow
+    call    log_partial
+    mov     dx, 0x43
+    mov     al, 0xB6
+    out     dx, al
+    mov     dx, 0x42
+    mov     al, 0xA9
+    out     dx, al
+    mov     al, 0x04
+    out     dx, al
+    mov     dx, 0x61
+    mov     al, [spk_port]
+    or      al, 0x03
+    out     dx, al
+    in      al, dx
+    mov     [spk_on], al
+    mov     al, [spk_on]
+    call    emit_hex_byte_inline
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    call    spk_delay
+    mov     dx, 0x61
+    mov     al, [spk_port]
+    out     dx, al
+    mov     si, str_spk_div
+    call    log_partial
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    mov     si, str_spk_beep
+    call    log_partial
+    mov     al, [spk_on]
+    and     al, 0x03
+    cmp     al, 0x03
+    jne     .fail
+    mov     si, str_spk_ok
+    mov     bl, LOG_SLOT_SUCCESS
+    call    log_colored
+    popa
+    clc
+    ret
+.fail:
+    mov     si, str_spk_bad
+    mov     bl, LOG_SLOT_WARN
     call    log_colored
     popa
     clc
