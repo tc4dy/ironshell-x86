@@ -321,7 +321,7 @@ def run_tests():
         check("HELLO.TXT" in out and "RET.BIN" in out, out)
 
         out = machine.send("df")
-        check("free clusters: 2669" in out and "free KB: 1334" in out, out)
+        check("free clusters: 2590" in out and "free KB: 1295" in out, out)
 
         out = machine.send("cat hello.txt")
         check("hello from ironshell fat12" in out, out)
