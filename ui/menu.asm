@@ -110,6 +110,15 @@ ui_draw_frame:
     mov     ah, [th_dim]
     call    ui_vga_puts
 
+    mov     di, 14 * VGA_ROW_BYTES + (RIGHT_PANEL_START + 1) * 2
+    mov     ah, [th_dim]
+    mov     al, 0xC4
+    mov     cx, 33
+    rep     stosw
+    mov     di, 14 * VGA_ROW_BYTES + (RIGHT_PANEL_START + 3) * 2
+    mov     si, str_panel_lower
+    mov     ah, [th_dim]
+    call    ui_vga_puts
     mov     di, PANEL_END_ROW * VGA_ROW_BYTES
     mov     ah, [th_dim]
     mov     al, 0xC0
