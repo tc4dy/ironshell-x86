@@ -246,3 +246,251 @@ cockpit_current_ip:
     jne     .rm
     mov     eax, [pm32_ctx + 32]
     ret
+.rm:
+    movzx   eax, word [dbg_ip]
+    ret
+
+cockpit_draw_regs:
+    pusha
+    push    es
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    call    dbg_ensure_init
+    cmp     byte [work_mode], 1
+    jne     .rm_regs
+    mov     eax, [pm32_ctx + 0]
+    mov     [cockpit_regs + 0], eax
+    mov     eax, [pm32_ctx + 4]
+    mov     [cockpit_regs + 4], eax
+    mov     eax, [pm32_ctx + 8]
+    mov     [cockpit_regs + 8], eax
+    mov     eax, [pm32_ctx + 12]
+    mov     [cockpit_regs + 12], eax
+    mov     eax, [pm32_ctx + 16]
+    mov     [cockpit_regs + 16], eax
+    mov     eax, [pm32_ctx + 20]
+    mov     [cockpit_regs + 20], eax
+    mov     eax, [pm32_ctx + 24]
+    mov     [cockpit_regs + 24], eax
+    mov     eax, [pm32_ctx + 28]
+    mov     [cockpit_regs + 28], eax
+    mov     eax, [pm32_ctx + 32]
+    mov     [cockpit_regs + 32], eax
+    mov     eax, [pm32_ctx + 36]
+    mov     [cockpit_regs + 36], eax
+    mov     eax, [pm32_ctx + 40]
+    mov     [cockpit_regs + 40], eax
+    movzx   eax, word [pm32_ctx + 56]
+    mov     [cockpit_regs + 44], eax
+    jmp     .clear
+.rm_regs:
+    movzx   eax, word [dbg_ax]
+    mov     [cockpit_regs + 0], eax
+    movzx   eax, word [dbg_bx]
+    mov     [cockpit_regs + 4], eax
+    movzx   eax, word [dbg_cx]
+    mov     [cockpit_regs + 8], eax
+    movzx   eax, word [dbg_dx]
+    mov     [cockpit_regs + 12], eax
+    movzx   eax, word [dbg_si]
+    mov     [cockpit_regs + 16], eax
+    movzx   eax, word [dbg_di]
+    mov     [cockpit_regs + 20], eax
+    movzx   eax, word [dbg_bp]
+    mov     [cockpit_regs + 24], eax
+    movzx   eax, word [dbg_sp]
+    mov     [cockpit_regs + 28], eax
+    movzx   eax, word [dbg_ip]
+    mov     [cockpit_regs + 32], eax
+    movzx   eax, word [dbg_flags]
+    mov     [cockpit_regs + 36], eax
+    mov     dword [cockpit_regs + 40], 0
+    movzx   eax, word [dbg_cs]
+    mov     [cockpit_regs + 44], eax
+.clear:
+    mov     al, [th_dim]
+    mov     [fill_attr], al
+    mov     ax, PANEL_START_ROW + 1
+    mov     bx, 7
+    mov     cx, 46
+    mov     dx, 33
+    call    fill_area
+    mov     ax, VGA_SEG
+    mov     es, ax
+    mov     ax, PANEL_START_ROW + 1
+    mov     cx, 46
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_rm16
+    cmp     byte [work_mode], 1
+    jne     .mode_out
+    mov     si, str_cp_pm32
+.mode_out:
+    mov     ah, [th_accent]
+    call    vga_out
+    mov     si, str_cp_cs
+    mov     ah, [th_dim]
+    call    vga_out
+    push    di
+    mov     ax, [cockpit_regs + 44]
+    mov     di, cockpit_line
+    call    hex_word_to_str
+    mov     byte [di], 0
+    pop     di
+    mov     si, cockpit_line
+    mov     ah, [th_bright]
+    call    vga_out
+
+    mov     ax, PANEL_START_ROW + 2
+    mov     cx, 46
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_eax
+    mov     eax, [cockpit_regs + 0]
+    mov     bx, 0
+    call    cockpit_draw_field
+    mov     ax, PANEL_START_ROW + 2
+    mov     cx, 59
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_ebx
+    mov     eax, [cockpit_regs + 4]
+    mov     bx, 1
+    call    cockpit_draw_field
+
+    mov     ax, PANEL_START_ROW + 3
+    mov     cx, 46
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_ecx
+    mov     eax, [cockpit_regs + 8]
+    mov     bx, 2
+    call    cockpit_draw_field
+    mov     ax, PANEL_START_ROW + 3
+    mov     cx, 59
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_edx
+    mov     eax, [cockpit_regs + 12]
+    mov     bx, 3
+    call    cockpit_draw_field
+
+    mov     ax, PANEL_START_ROW + 4
+    mov     cx, 46
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_esi
+    mov     eax, [cockpit_regs + 16]
+    mov     bx, 4
+    call    cockpit_draw_field
+    mov     ax, PANEL_START_ROW + 4
+    mov     cx, 59
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_edi
+    mov     eax, [cockpit_regs + 20]
+    mov     bx, 5
+    call    cockpit_draw_field
+
+    mov     ax, PANEL_START_ROW + 5
+    mov     cx, 46
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_ebp
+    mov     eax, [cockpit_regs + 24]
+    mov     bx, 6
+    call    cockpit_draw_field
+    mov     ax, PANEL_START_ROW + 5
+    mov     cx, 59
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_esp
+    mov     eax, [cockpit_regs + 28]
+    mov     bx, 7
+    call    cockpit_draw_field
+
+    mov     ax, PANEL_START_ROW + 6
+    mov     cx, 46
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_eip
+    mov     eax, [cockpit_regs + 32]
+    mov     bx, 8
+    call    cockpit_draw_field
+    mov     ax, PANEL_START_ROW + 6
+    mov     cx, 59
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_efl
+    mov     eax, [cockpit_regs + 36]
+    mov     bx, 9
+    call    cockpit_draw_field
+
+    mov     ax, PANEL_START_ROW + 7
+    mov     cx, 46
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_cr2
+    mov     eax, [cockpit_regs + 40]
+    mov     bx, 10
+    call    cockpit_draw_field
+    mov     ax, PANEL_START_ROW + 7
+    mov     cx, 59
+    call    vga_row_col
+    mov     di, ax
+    mov     si, str_cp_ss
+    mov     ah, [th_dim]
+    call    vga_out
+    push    di
+    mov     ax, [cockpit_regs + 28]
+    mov     di, cockpit_line
+    call    hex_word_to_str
+    mov     byte [di], 0
+    pop     di
+    mov     si, cockpit_line
+    mov     ah, [th_bright]
+    call    vga_out
+    mov     byte [prev_valid], 1
+    pop     es
+    popa
+    ret
+
+cockpit_draw_lower:
+    pusha
+    push    es
+    mov     ax, STAGE2_SEG
+    mov     ds, ax
+    cmp     byte [log_zoom], 1
+    je      .done
+    cmp     byte [right_view], 2
+    je      .log
+    cmp     byte [right_view], 1
+    je      .hex
+    jmp     .stack
+.log:
+    call    cockpit_redraw_log
+    jmp     .done
+.hex:
+    mov     al, [th_dim]
+    mov     [fill_attr], al
+    mov     ax, PANEL_START_ROW + 9
+    mov     bx, 7
+    mov     cx, 46
+    mov     dx, 33
+    call    fill_area
+    mov     ax, VGA_SEG
+    mov     es, ax
+    mov     word [log_start], PANEL_START_ROW + 9
+    mov     dword [cockpit_regs + 0], SHELLCODE_BASE
+.hex_loop:
+    cmp     word [log_start], PANEL_END_ROW
+    jge     .done
+    push    ds
+    xor     ax, ax
+    mov     ds, ax
+    mov     si, [cockpit_regs + 0]
+    mov     cx, 8
+    xor     bx, bx
+    mov     di, cockpit_vals
+.hex_fetch:
+    mov     al, [ds:si]
