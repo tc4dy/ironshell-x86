@@ -494,3 +494,251 @@ parse_operand:
     mov     dword [di + o_disp], eax
     jmp     .close
 .minus:
+    inc     si
+    push    di
+    call    parse_number
+    pop     di
+    jc      .bad
+    neg     eax
+    mov     byte [di + o_hasd], 1
+    mov     dword [di + o_disp], eax
+    jmp     .close
+.abs:
+    call    parse_number
+    jc      .bad
+    mov     byte [di + o_base], 0xFF
+    mov     byte [di + o_hasd], 1
+    mov     dword [di + o_disp], eax
+.close:
+    call    skip_sp
+    cmp     byte [si], ']'
+    jne     .bad
+    inc     si
+    mov     byte [di + o_type], 3
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+emit_byte:
+    push    bx
+    mov     bx, [enc_len]
+    cmp     bx, 23
+    jae     .over
+    mov     [enc_buf + bx], al
+    inc     bx
+    mov     [enc_len], bx
+    pop     bx
+    ret
+.over:
+    mov     byte [err_flag], 1
+    pop     bx
+    ret
+
+emit_word:
+    push    ax
+    call    emit_byte
+    pop     ax
+    mov     al, ah
+    call    emit_byte
+    ret
+
+emit_dword:
+    push    ax
+    push    cx
+    mov     [tmp_dd], eax
+    mov     cx, 4
+    mov     al, [tmp_dd]
+    call    emit_byte
+    mov     al, [tmp_dd + 1]
+    call    emit_byte
+    mov     al, [tmp_dd + 2]
+    call    emit_byte
+    mov     al, [tmp_dd + 3]
+    call    emit_byte
+    pop     cx
+    pop     ax
+    ret
+
+emit_prefix:
+    push    ax
+    push    bx
+    cmp     al, 8
+    je      .done
+    mov     bl, 16
+    cmp     byte [saved_mode], 0
+    je      .have_def
+    mov     bl, 32
+.have_def:
+    cmp     al, bl
+    je      .done
+    mov     al, 0x66
+    call    emit_byte
+.done:
+    pop     bx
+    pop     ax
+    ret
+
+emit_addr_prefix:
+    push    ax
+    push    bx
+    test    al, al
+    jz      .done
+    mov     bl, 16
+    cmp     byte [saved_mode], 0
+    je      .have_def
+    mov     bl, 32
+.have_def:
+    cmp     al, bl
+    je      .done
+    mov     al, 0x67
+    call    emit_byte
+.done:
+    pop     bx
+    pop     ax
+    ret
+
+emit_imm_sized:
+    push    ax
+    cmp     al, 8
+    je      .b8
+    cmp     al, 16
+    je      .b16
+    mov     eax, [tmp_dd]
+    call    emit_dword
+    pop     ax
+    ret
+.b8:
+    mov     al, [tmp_dd]
+    call    emit_byte
+    pop     ax
+    ret
+.b16:
+    mov     ax, [tmp_dd]
+    call    emit_word
+    pop     ax
+    ret
+
+is_signed8:
+    cmp     eax, 0xFFFFFF80
+    jl      .no
+    cmp     eax, 0x7F
+    jg      .no
+    clc
+    ret
+.no:
+    stc
+    ret
+
+addr_default:
+    mov     al, 16
+    cmp     byte [saved_mode], 0
+    je      .done
+    mov     al, 32
+.done:
+    ret
+
+encode_modrm:
+    push    bx
+    push    cx
+    push    dx
+    push    si
+    mov     si, bx
+    mov     cl, al
+    and     cl, 7
+    shl     cl, 3
+    cmp     byte [si + o_type], 1
+    jne     .mem
+    mov     al, cl
+    or      al, 0xC0
+    or      al, [si + o_reg]
+    call    emit_byte
+    jmp     .done
+.mem:
+    mov     al, [si + o_size]
+    test    al, al
+    jnz     .have_as
+    call    addr_default
+.have_as:
+    mov     [addr_tmp], al
+    cmp     al, 16
+    je      .mem16
+    mov     dl, [si + o_base]
+    cmp     dl, 0xFF
+    je      .abs32
+    cmp     dl, 4
+    je      .idx32
+    cmp     dl, 5
+    je      .bp32
+    cmp     byte [si + o_hasd], 0
+    jne     .reg32_disp
+    mov     al, cl
+    or      al, dl
+    call    emit_byte
+    jmp     .done
+.bp32:
+    mov     al, cl
+    or      al, 0x45
+    cmp     byte [si + o_hasd], 0
+    je      .bp32_nodisp
+    mov     eax, [si + o_disp]
+    call    is_signed8
+    jc      .bp32_d32
+    mov     al, cl
+    or      al, 0x45
+    call    emit_byte
+    mov     al, [si + o_disp]
+    call    emit_byte
+    jmp     .done
+.bp32_d32:
+    mov     al, cl
+    or      al, 0x85
+    call    emit_byte
+    mov     eax, [si + o_disp]
+    call    emit_dword
+    jmp     .done
+.bp32_nodisp:
+    call    emit_byte
+    xor     al, al
+    call    emit_byte
+    jmp     .done
+.reg32_disp:
+    mov     eax, [si + o_disp]
+    call    is_signed8
+    jc      .reg32_d32
+    mov     al, cl
+    or      al, 0x40
+    or      al, dl
+    call    emit_byte
+    mov     al, [si + o_disp]
+    call    emit_byte
+    jmp     .done
+.reg32_d32:
+    mov     al, cl
+    or      al, 0x80
+    or      al, dl
+    call    emit_byte
+    mov     eax, [si + o_disp]
+    call    emit_dword
+    jmp     .done
+.idx32:
+    cmp     byte [si + o_hasd], 0
+    jne     .idx32_disp
+    mov     al, cl
+    or      al, 0x04
+    call    emit_byte
+    mov     al, 0x24
+    call    emit_byte
+    jmp     .done
+.idx32_disp:
+    mov     eax, [si + o_disp]
+    call    is_signed8
+    jc      .idx32_d32
+    mov     al, cl
+    or      al, 0x44
+    call    emit_byte
+    mov     al, 0x24
+    call    emit_byte
+    mov     al, [si + o_disp]
+    call    emit_byte
