@@ -411,9 +411,12 @@ ironshell-x86/
 │   ├── memory.asm          # Memory map and load addresses
 │   └── policies.asm        # Sandbox policy constants
 ├── core/
+│   ├── asm.asm             # Table-driven mini assembler
 │   ├── ivt.asm             # IVT snapshot/diff routines
 │   ├── payloads.asm        # 21 payload implementations
+│   ├── pm32.asm            # Ring 3 protected-mode engine
 │   ├── sandbox.asm         # Protection layer
+│   ├── snap.asm            # Extended-memory time-travel ring
 │   ├── stage2.asm          # Main execution engine
 │   └── sysinfo.asm         # CPUID, A20, E820 checks
 ├── lib/
