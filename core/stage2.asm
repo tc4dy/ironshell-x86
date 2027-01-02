@@ -3186,6 +3186,7 @@ dbg_record_ip:
     ret
 
 dbg_launch:
+    call    snapshot_take
     cli
     push    es
     xor     ax, ax
