@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 960" width="1440" height="960" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="boot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4ed8"/>
+      <stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7e22ce"/>
+      <stop offset="1" stop-color="#581c87"/>
+    </linearGradient>
+    <linearGradient id="exec" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15803d"/>
+      <stop offset="1" stop-color="#14532d"/>
+    </linearGradient>
+    <linearGradient id="warn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b45309"/>
+      <stop offset="1" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="ui" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#93c5fd"/>
+    </marker>
+    <marker id="arrowRed" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#fca5a5"/>
+    </marker>
+    <marker id="arrowGreen" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#86efac"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+    <style>
+      .title { fill:#f8fafc; font-size:30px; font-weight:700; letter-spacing:1px; }
+      .sub { fill:#94a3b8; font-size:13px; }
+      .h { fill:#f8fafc; font-size:15px; font-weight:700; }
+      .t { fill:#e2e8f0; font-size:12px; }
+      .d { fill:#cbd5e1; font-size:11px; }
+      .m { fill:#93c5fd; font-size:11px; }
+      .box { stroke:rgba(255,255,255,0.22); stroke-width:1.5; rx:10; filter:url(#shadow); }
+      .lane { fill:rgba(15,23,42,0.55); stroke:rgba(148,163,184,0.25); stroke-width:1; rx:12; }
+      .lbl { fill:#64748b; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; }
+      .flow { stroke:#93c5fd; stroke-width:2; fill:none; marker-end:url(#arrow); }
+      .ret { stroke:#fca5a5; stroke-width:2; fill:none; stroke-dasharray:6 5; marker-end:url(#arrowRed); }
+      .snap { stroke:#86efac; stroke-width:2; fill:none; marker-end:url(#arrowGreen); }
+      .grid { stroke:rgba(148,163,184,0.16); stroke-width:1; }
+    </style>
+  </defs>
+
+  <rect width="1440" height="960" fill="url(#bg)"/>
+  <g opacity="0.35">
+    <path d="M0 80 H1440 M0 160 H1440 M0 240 H1440 M0 320 H1440 M0 400 H1440 M0 480 H1440 M0 560 H1440 M0 640 H1440 M0 720 H1440 M0 800 H1440 M0 880 H1440" class="grid"/>
+    <path d="M80 0 V960 M160 0 V960 M240 0 V960 M320 0 V960 M400 0 V960 M480 0 V960 M560 0 V960 M640 0 V960 M720 0 V960 M800 0 V960 M880 0 V960 M960 0 V960 M1040 0 V960 M1120 0 V960 M1200 0 V960 M1280 0 V960 M1360 0 V960" class="grid"/>
+  </g>
+
+  <text x="44" y="52" class="title">IRONSHELL-X86</text>
+  <text x="46" y="76" class="sub">bare-metal 16/32-bit hybrid shellcode sandbox, protected-mode debugger and time-travel cockpit</text>
+  <rect x="1180" y="30" width="216" height="30" rx="15" fill="rgba(21,128,61,0.2)" stroke="#22c55e"/>
+  <text x="1288" y="50" text-anchor="middle" class="d" fill="#86efac">16-bit real mode + 32-bit ring 3</text>
+
+  <rect x="40" y="104" width="330" height="150" class="lane"/>
+  <text x="58" y="128" class="lbl">boot chain</text>
+  <rect x="60" y="142" width="130" height="76" rx="10" fill="url(#boot)" stroke="rgba(255,255,255,0.25)" filter="url(#shadow)"/>
+  <text x="125" y="166" text-anchor="middle" class="h">stage 1</text>
+  <text x="125" y="184" text-anchor="middle" class="d">MBR 0x7c00</text>
+  <text x="125" y="200" text-anchor="middle" class="d">LBA reads</text>
+  <rect x="220" y="142" width="130" height="76" rx="10" fill="url(#boot)" stroke="rgba(255,255,255,0.25)" filter="url(#shadow)"/>
+  <text x="285" y="166" text-anchor="middle" class="h">loader</text>
+  <text x="285" y="184" text-anchor="middle" class="d">module table</text>
+  <text x="285" y="200" text-anchor="middle" class="d">checksum verify</text>
+  <path d="M190 180 H216" class="flow"/>
+
+  <rect x="40" y="278" width="330" height="242" class="lane"/>
+  <text x="58" y="302" class="lbl">disk and bpb</text>
+  <text x="58" y="326" class="t">reserved 256 sectors</text>
+  <text x="58" y="346" class="d">0 stage1 · 1-4 loader · 5 modtable</text>
+  <text x="58" y="364" class="d">6-133 stage2 · 134-149 sandbox</text>
+  <text x="58" y="382" class="d">150-151 theme · 152-153 filter</text>
+  <text x="58" y="400" class="d">154-177 disasm · 178-209 pm32</text>
+  <text x="58" y="418" class="d">210-225 asm · 226-241 snap</text>
+  <text x="58" y="442" class="t">FAT12 geometry from BPB</text>
+  <text x="58" y="462" class="d">fat1/fat2 256-273 · root 274-287</text>
+  <text x="58" y="480" class="d">data clusters 288-2879</text>
+
+  <rect x="40" y="544" width="330" height="330" class="lane"/>
+  <text x="58" y="568" class="lbl">physical memory</text>
+  <text x="58" y="594" class="t">0x00000 ivt + bda</text>
+  <text x="58" y="614" class="d">0x07c00 stage1 · 0x07e00 loader</text>
+  <text x="58" y="634" class="d">0x09000 sandbox · 0x0a000 shellcode</text>
+  <text x="58" y="654" class="d">0x0b000 theme · 0x0c000 filter</text>
+  <text x="58" y="674" class="d">0x10000 stage2 (64 kb)</text>
+  <text x="58" y="694" class="d">0x20000 disasm · 0x24000 pm32</text>
+  <text x="58" y="714" class="d">0x28000 mini assembler</text>
+  <text x="58" y="734" class="d">0x2c000 snapshot engine</text>
+  <text x="58" y="754" class="d">0x30000 paging tables + tss stack</text>
+  <text x="58" y="778" class="t" fill="#86efac">above 1 mib: e820-verified ring</text>
+  <text x="58" y="798" class="d">32 x (96b state + 4k code + 4k stack)</text>
+  <text x="58" y="818" class="d">256 kb total · a20 checked per access</text>
+  <text x="58" y="838" class="d">unreal-mode flat copy · no 640k use</text>
+
