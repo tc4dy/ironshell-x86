@@ -1629,7 +1629,7 @@ format_one_byte:
     cmp     al, 0xAE
     je      .scasb
     mov     si, str_scasw
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     je      .scas_go
     mov     si, str_scasd
 .scas_go:
@@ -1674,7 +1674,7 @@ format_one_byte:
     call    out_str
     ret
 .movsw:
-    cmp     byte [op66], 0
+    cmp     byte [op32], 0
     jne     .movsd
     mov     si, str_movsw
     jmp     .movs_go
