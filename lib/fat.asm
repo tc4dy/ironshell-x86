@@ -1787,8 +1787,10 @@ fat_free_chain:
     cmp     ax, 0xFF8
     jae     .done
     inc     word [fat_chain_guard]
-    cmp     word [fat_chain_guard], FAT_TOTAL_SECTORS - FAT_DATA_LBA + 4
+    mov     ax, [fat_guard_limit]
+    cmp     word [fat_chain_guard], ax
     ja      .done
+    mov     ax, [fat_chain_cur]
     call    fat_table_get
     mov     [fat_chain_next], ax
     mov     ax, [fat_chain_cur]
@@ -2153,6 +2155,18 @@ fat_dap_seg      dw 0
 fat_dap_lba      dw 0
 fat_dap_lba_mid  dw 0
 fat_dap_lba_hi   dd 0
+fat_bytes_sec    dw 0
+fat_spc          db 0
+fat_rsvd         dw 0
+fat_num_fats     db 0
+fat_root_entries dw 0
+fat_total_secs   dw 0
+fat_fat_secs     dw 0
+fat_root_secs    dw 0
+fat_root_lba     dw 0
+fat_data_lba     dw 0
+fat_max_cluster  dw 0
+fat_guard_limit  dw 0
 fat_retry        db 0
 fat_buf          times 514 db 0
 fat_namebuf      times 16 db 0
