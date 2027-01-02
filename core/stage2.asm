@@ -5,7 +5,7 @@ ORG STAGE2_OFF
 
 jmp     stage2_main
 
-command_count       equ 25
+command_count       equ 26
 
 %include "config/errors.asm"
 %include "config/policies.asm"
@@ -269,6 +269,10 @@ dispatch_cmd:
     call    strcmp_pfx
     jz      .diff
 
+    mov     di, cmd_grep
+    call    strcmp_pfx
+    jz      .grep
+
     mov     di, cmd_disasm
     call    strcmp_pfx
     jz      .disasm
@@ -342,6 +346,8 @@ dispatch_cmd:
 .search:    call command_search
             jmp .done
 .diff:      call command_diff
+            jmp .done
+.grep:      call command_grep
             jmp .done
 .disasm:    call command_disasm
             jmp .done
@@ -1196,6 +1202,8 @@ cmd_show_help:
     call    log_colored
     mov     si, str_help_diff
     call    log_colored
+    mov     si, str_help_grep
+    call    log_colored
     mov     si, str_help_disasm
     call    log_colored
     mov     si, str_help_raw
@@ -1930,6 +1938,176 @@ command_diff:
     stc
     ret
 
+grep_line_contains:
+    mov     si, grep_linebuf
+    xor     bx, bx
+.len_loop:
+    cmp     byte [si + bx], 0
+    je      .have_len
+    inc     bx
+    cmp     bx, LOG_LINE_LEN - 1
+    jb      .len_loop
+.have_len:
+    cmp     bx, [grep_qlen]
+    jb      .not_found
+    mov     dx, bx
+    sub     dx, [grep_qlen]
+    xor     bp, bp
+.pos_loop:
+    cmp     bp, dx
+    ja      .not_found
+    mov     si, grep_linebuf
+    add     si, bp
+    mov     di, grep_query
+    mov     cx, [grep_qlen]
+.cmp_loop:
+    mov     al, [si]
+    call    to_upper
+    mov     ah, al
+    mov     al, [di]
+    call    to_upper
+    cmp     al, ah
+    jne     .next_pos
+    inc     si
+    inc     di
+    loop    .cmp_loop
+    mov     al, 1
+    ret
+.next_pos:
+    inc     bp
+    jmp     .pos_loop
+.not_found:
+    xor     al, al
+    ret
+
+command_grep:
+    pusha
+    mov     si, input_buf
+    call    skip_cmd_token_si
+    call    skip_spaces_si
+    cmp     byte [si], 0
+    je      .bad
+    mov     di, grep_query
+    xor     cx, cx
+.copy_q:
+    mov     al, [si]
+    test    al, al
+    jz      .q_done
+    cmp     cx, LOG_LINE_LEN - 1
+    jae     .bad
+    mov     [di], al
+    inc     si
+    inc     di
+    inc     cx
+    jmp     .copy_q
+.q_done:
+    mov     di, grep_query
+    add     di, cx
+.trim_q:
+    cmp     di, grep_query
+    je      .q_trimmed
+    cmp     byte [di - 1], ' '
+    jne     .q_trimmed
+    dec     di
+    dec     cx
+    jmp     .trim_q
+.q_trimmed:
+    mov     byte [di], 0
+    test    cx, cx
+    jz      .bad
+    mov     [grep_qlen], cx
+    mov     ax, [log_line_count]
+    mov     [grep_total], ax
+    mov     word [grep_processed], 0
+    mov     word [grep_index], 0
+    mov     word [grep_matches], 0
+    mov     word [grep_scrolled], 0
+.scan_loop:
+    mov     ax, [grep_processed]
+    cmp     ax, [grep_total]
+    jae     .scan_done
+    mov     ax, [grep_index]
+    mov     bx, LOG_LINE_LEN
+    mul     bx
+    mov     si, log_buf
+    add     si, ax
+    mov     di, grep_linebuf
+    mov     cx, LOG_LINE_LEN
+.copy_line:
+    mov     al, [si]
+    mov     [di], al
+    inc     si
+    inc     di
+    loop    .copy_line
+    mov     byte [grep_linebuf + LOG_LINE_LEN - 1], 0
+    mov     di, grep_linebuf
+.find_end:
+    cmp     byte [di], 0
+    je      .trim_line
+    inc     di
+    jmp     .find_end
+.trim_line:
+    cmp     di, grep_linebuf
+    je      .line_trimmed
+    cmp     byte [di - 1], ' '
+    jne     .line_trimmed
+    dec     di
+    jmp     .trim_line
+.line_trimmed:
+    mov     byte [di], 0
+    call    grep_line_contains
+    test    al, al
+    jz      .no_hit
+    inc     word [grep_matches]
+    mov     ax, [log_line_count]
+    cmp     ax, LOG_MAX_LINES
+    jb      .not_full
+    mov     word [grep_scrolled], 1
+    jmp     .emit_hit
+.not_full:
+    mov     word [grep_scrolled], 0
+.emit_hit:
+    mov     si, str_grep_indent
+    call    log_partial
+    mov     si, grep_linebuf
+    mov     bl, LOG_SLOT_NORMAL
+    call    log_colored
+    inc     word [grep_processed]
+    cmp     word [grep_scrolled], 0
+    jne     .scan_loop
+    inc     word [grep_index]
+    jmp     .scan_loop
+.no_hit:
+    inc     word [grep_processed]
+    inc     word [grep_index]
+    jmp     .scan_loop
+.scan_done:
+    cmp     word [grep_matches], 0
+    je      .no_matches
+    mov     si, str_grep_ok
+    call    log_partial
+    mov     ax, [grep_matches]
+    call    log_decimal
+    mov     si, str_empty
+    mov     bl, LOG_SLOT_ACCENT
+    call    log_colored
+    jmp     .done
+.no_matches:
+    mov     si, str_grep_none
+    mov     bl, LOG_SLOT_WARN
+    call    log_colored
+.done:
+    popa
+    clc
+    ret
+.bad:
+    mov     word [last_error], ERR_BAD_ARG
+    mov     si, str_err_grep
+    call    log_error_msg
+    popa
+    stc
+    ret
+
 emit_hex_word:
     pusha
     push    ax
@@ -2365,6 +2543,14 @@ diff_count          dw 0
 diff_shown          dw 0
 diff_val1           db 0
 diff_val2           db 0
+grep_query          times LOG_LINE_LEN db 0
+grep_linebuf        times LOG_LINE_LEN db 0
+grep_qlen           dw 0
+grep_total          dw 0
+grep_index          dw 0
+grep_processed      dw 0
+grep_matches        dw 0
+grep_scrolled       dw 0
 active_theme_num    db 1
 active_filter_num   db 0
 status_buf          times 80 db 0
@@ -2506,6 +2692,7 @@ str_help_write      db "  poke fill loadhex  Edit memory", 0
 str_help_hash       db "  hash <hex> <len>   CRC16 and sum of memory", 0
 str_help_search     db "  search <hex> [s] [n] Search memory bytes", 0
 str_help_diff       db "  diff <hex> <hex> <len> Compare memory", 0
+str_help_grep       db "  grep <text>        Search the execution log", 0
 str_help_disasm     db "  disasm <hex> [n]  Disassemble instructions", 0
 str_help_raw        db "  raw               Run shellcode at 0xA000", 0
 str_help_ls         db "  ls                 List FAT12 root directory", 0
@@ -2696,6 +2883,10 @@ str_diff_total      db "[DIFF] differences: ", 0
 str_diff_of         db " / ", 0
 str_diff_bytes      db " bytes", 0
 str_diff_same       db "[DIFF] regions are identical.", 0
+str_err_grep        db "[ERR] Use: grep <text>", 0
+str_grep_indent     db "  ", 0
+str_grep_ok         db "[GREP] matches: ", 0
+str_grep_none       db "[GREP] no matches in log.", 0
 str_err_disasm      db "[ERR] Use: disasm <hexaddr> [count]", 0
 str_disasm_pfx      db "  0x", 0
 str_raw_dispatch    db "[RAW] Executing shellcode at 0xA000 via sandbox:", 0
@@ -2738,6 +2929,7 @@ cmd_loadhex         db "LOADHEX", 0
 cmd_hash            db "HASH", 0
 cmd_search          db "SEARCH", 0
 cmd_diff            db "DIFF", 0
+cmd_grep            db "GREP", 0
 cmd_disasm          db "DISASM", 0
 cmd_raw             db "RAW", 0
 cmd_ls              db "LS", 0
@@ -2747,7 +2939,7 @@ cmd_save            db "SAVE", 0
 command_table       dw cmd_run, cmd_list, cmd_info, cmd_clear, cmd_help
                     dw cmd_sel, cmd_sandbox, cmd_dump, cmd_theme, cmd_filter
                     dw cmd_themes, cmd_filters, cmd_errors, cmd_poke, cmd_fill
-                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
+                    dw cmd_loadhex, cmd_hash, cmd_search, cmd_diff, cmd_grep, cmd_disasm, cmd_raw, cmd_ls, cmd_cat
                     dw cmd_load, cmd_save
 sub_policy          db "POLICY", 0
 sub_score           db "SCORE", 0

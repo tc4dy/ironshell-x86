@@ -186,6 +186,13 @@ def run_tests():
         out = machine.send("diff a050 a050 4")
         check("regions are identical" in out, out)
 
+        machine.send("clear")
+        machine.send("sandbox score")
+        out = machine.send("grep sandbox integrity")
+        check("matches: 1" in out and "Sandbox integrity score" in out, out)
+        out = machine.send("grep zzznotfound")
+        check("no matches in log" in out, out)
+
         machine.send("loadhex a000 b83412cb")
         out = machine.send("raw")
         check("shellcode returned with retf" in out, out)
