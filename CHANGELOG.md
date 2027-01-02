@@ -52,7 +52,7 @@ bu surumde 16 bit real mode kabuk ve 21 payload aynen korunurken yanina 32 bit r
 - added keyboard speaker vga serial random and paging payloads
 - added hash search and diff memory analysis commands
 - added grep and logsave log commands and normal and bright filter modes
-- bumped version strings and readme references to 2.2.0
+- bumped version strings and readme references to 2.2.1
 - sandbox command now accepts policy score and reset subcommands
 - policy changes and score resets are reported in the execution log
 - execution log lines are mirrored to com1 for headless debugging
